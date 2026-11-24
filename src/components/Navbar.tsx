@@ -8,8 +8,16 @@ import {
   ChevronDown, LayoutDashboard, UserRound, Menu, X, LogIn, LogOut, UserPlus, MessageSquare, Calendar, ShieldCheck,
 } from "lucide-react";
 
-const navLinks = [
+const guestNavLinks = [
   { label: "Beranda", href: "/" },
+  { label: "Tentang", href: "/tentang" },
+  { label: "Testimoni", href: "/testimoni" },
+  { label: "FAQ", href: "/faq" },
+];
+
+const studentNavLinks = [
+  { label: "Beranda", href: "/" },
+  { label: "Dashboard", href: "/dashboard" },
   { label: "Tentang", href: "/tentang" },
   { label: "Testimoni", href: "/testimoni" },
   { label: "FAQ", href: "/faq" },
@@ -97,7 +105,11 @@ export default function Navbar() {
   const photo = profile?.fotoProfil || profile?.foto_profil || null;
   const role = profile?.role || "Pengguna Mentora";
   const isAdmin = profile?.role === "Admin";
-  const visibleNavLinks = isAdmin ? adminNavLinks : navLinks;
+  const visibleNavLinks = isAdmin
+    ? adminNavLinks
+    : profile
+      ? studentNavLinks
+      : guestNavLinks;
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";

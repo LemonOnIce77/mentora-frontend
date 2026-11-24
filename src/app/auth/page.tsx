@@ -32,6 +32,23 @@ function AuthContent() {
     if (tab === "daftar" || tab === "masuk") {
       setActiveTab(tab);
     }
+
+    const googleError = searchParams.get("google_error");
+    if (googleError) {
+      const errorMessages: Record<string, string> = {
+        not_configured:
+          "Integrasi Google OAuth memerlukan konfigurasi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET pada server (Vercel Environment Variables). Sementara itu, silakan masuk atau daftar menggunakan email.",
+        cancelled: "Proses masuk dengan akun Google dibatalkan.",
+        invalid_state: "Sesi autentikasi Google kedaluwarsa. Silakan coba lagi.",
+        token_exchange_failed: "Gagal memverifikasi token dari Google. Silakan coba lagi.",
+        userinfo_failed: "Gagal mengambil profil akun Google Anda.",
+        no_email: "Akun Google Anda tidak menyertakan alamat email yang valid.",
+      };
+      setErrorMsg(
+        errorMessages[googleError] ||
+          "Terjadi kendala saat menghubungkan dengan akun Google. Silakan coba lagi.",
+      );
+    }
   }, [searchParams]);
 
   const handleTabChange = (tab: "masuk" | "daftar") => {
@@ -40,40 +57,15 @@ function AuthContent() {
     setSuccessMsg("");
   };
 
-  const handleGoogleAuth = async () => {
+  const handleGoogleAuth = () => {
     setErrorMsg("");
-    setSuccessMsg("");
+    setSuccessMsg("Menghubungkan ke akun Google Anda...");
     setLoading(true);
-
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: "budi@mentora.com",
-          password: "password123",
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setSuccessMsg(
-          "✓ Berhasil masuk dengan Akun Google Kampus! Mengarahkan...",
-        );
-        setTimeout(() => {
-          const home = accountHome(data.user);
-          window.location.replace(home === "/dashboard" && searchParams.get("tujuan") === "sekitar" ? "/matching?sekitar=1" : home);
-        }, 900);
-      } else {
-        setErrorMsg(data.message || "Gagal masuk dengan Google.");
-      }
-    } catch (err) {
-      setErrorMsg(
-        "Terjadi kendala jaringan saat menghubungkan ke akun Google.",
-      );
-    } finally {
-      setLoading(false);
-    }
+    const tujuan = searchParams.get("tujuan");
+    const targetUrl = tujuan
+      ? `/api/auth/google?tujuan=${encodeURIComponent(tujuan)}`
+      : "/api/auth/google";
+    window.location.href = targetUrl;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -1,4 +1,11 @@
-export type TabKey = "overview" | "verification" | "mentors";
+export type TabKey =
+  | "overview"
+  | "accounts"
+  | "verification"
+  | "mentors"
+  | "schedules"
+  | "skills"
+  | "certificates";
 
 export type SubmissionStatus = "pending" | "approved" | "rejected";
 

@@ -1,18 +1,26 @@
 'use client';
 
-import { FormEvent, KeyboardEvent, useEffect, useRef, useState, useMemo } from 'react';
+import { FormEvent, KeyboardEvent, useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Calendar, Loader2, Video } from 'lucide-react';
+import { Bot, Calendar, Loader2, Sparkles, UserCheck, Video } from 'lucide-react';
 import { ArrowLeft, Clock, MapPin, MessageCircle, Send, ShieldCheck } from '@/components/animated-icons';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import {
+  getMentorAvailabilitySlots,
+  hasTimeOverlap,
+  isActiveBooking,
+} from '@/lib/mentor-schedules';
 
 type ChatMessage = {
   id: string;
   senderId: string;
+  senderRole?: 'user' | 'bot';
+  mode?: 'bot' | 'direct';
   content: string;
   createdAt: string;
+  forwardQuery?: string;
 };
 
 type ChatRoom = {
@@ -43,6 +51,14 @@ type BookedSession = {
 const STORAGE_KEY = 'mentora_chat_rooms';
 const BOOKINGS_KEY = 'mentora_booked_sessions';
 
+const QUICK_FAQ_ITEMS = [
+  { id: 'jadwal', label: 'Kapan jadwal kosong mentor ini?', query: 'Kapan jadwal kosong mentor ini?' },
+  { id: 'persiapan', label: 'Persiapan sebelum sesi?', query: 'Apa saja yang perlu disiapkan sebelum sesi belajar?' },
+  { id: 'biaya', label: 'Apakah berbayar / pakai EduPoints?', query: 'Apakah sesi mentoring ini berbayar atau menggunakan EduPoints?' },
+  { id: 'reschedule', label: 'Cara ubah jadwal / reschedule?', query: 'Bagaimana cara mengubah jadwal (reschedule) atau membatalkan sesi?' },
+  { id: 'lokasi', label: 'Info link meet / tempat bertemu?', query: 'Bagaimana informasi link meeting atau lokasi bertemu untuk sesi ini?' },
+];
+
 export default function ChatPage() {
   const router = useRouter();
   const [partnerId, setPartnerId] = useState('');
@@ -55,16 +71,40 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
   const [bookedSessions, setBookedSessions] = useState<BookedSession[]>([]);
+  // Mode chat: "bot" (FAQ Otomatis) vs "direct" (Tanya Langsung ke Mentor Real-time)
+  const [chatMode, setChatMode] = useState<'bot' | 'direct'>('bot');
+  const [botTyping, setBotTyping] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Ambil query param dari URL
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const pId = params.get('partnerId') || '';
     const pName = params.get('name') || '';
     if (pId) setPartnerId(pId);
     if (pName) setPartnerName(decodeURIComponent(pName));
+  }, []);
+
+  const mergeServerMessages = useCallback((room: ChatRoom, serverMsgs: any[]): ChatRoom => {
+    if (!Array.isArray(serverMsgs) || serverMsgs.length === 0) return room;
+    const map = new Map<string, ChatMessage>();
+    room.messages.forEach((m) => map.set(m.id, m));
+    serverMsgs.forEach((sm) => {
+      if (!map.has(sm.id)) {
+        map.set(sm.id, {
+          id: sm.id,
+          senderId: sm.senderId,
+          senderRole: sm.senderRole,
+          mode: sm.mode,
+          content: sm.content,
+          createdAt: sm.createdAt,
+        });
+      }
+    });
+    const merged = Array.from(map.values()).sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+    return { ...room, messages: merged };
   }, []);
 
   // Muat data sesi auth dan rooms
@@ -91,16 +131,12 @@ export default function ChatPage() {
         setUserId(currentId);
         setUserName(currentName);
 
-        // Ambil riwayat chat dari localStorage
         let stored: ChatRoom[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-
-        // Ambil data booking sesi untuk menghubungkan room
         const storedBookings: BookedSession[] = JSON.parse(
           localStorage.getItem(BOOKINGS_KEY) || '[]'
         );
         setBookedSessions(storedBookings);
 
-        // Jika ada booking tapi belum ada room, otomatis inisialisasi room dari booking
         storedBookings.forEach((b) => {
           const mId = String(b.mentorId);
           const exists = stored.find(
@@ -116,8 +152,10 @@ export default function ChatPage() {
               messages: [
                 {
                   id: `welcome-${Date.now()}-${mId}`,
-                  senderId: mId,
-                  content: `Halo! Sesi belajar untuk materi ${b.skill} sudah dijadwalkan pada ${b.tanggalSesi} pukul ${b.jamMulai} - ${b.jamSelesai} WIB. Silakan diskusikan persiapan atau pertanyaanmu di sini ya!`,
+                  senderId: 'mentora-bot',
+                  senderRole: 'bot',
+                  mode: 'bot',
+                  content: `Halo ${currentName}! Saya Asisten Bot Mentora. Sesi belajar materi ${b.skill} bersama ${b.mentorName} telah tercatat untuk ${b.tanggalSesi} pukul ${b.jamMulai}–${b.jamSelesai} WIB.\n\nKamu bisa menanyakan pertanyaan umum lewat Bot Otomatis di bawah, atau beralih ke mode "Chat Langsung ke Mentor (Real-time)" kapan saja!`,
                   createdAt: b.createdAt || new Date().toISOString(),
                 },
               ],
@@ -126,7 +164,6 @@ export default function ChatPage() {
           }
         });
 
-        // Jika ada partnerId di URL
         if (partnerId && partnerId !== currentId) {
           let selected = stored.find(
             (item) => item.participantIds.includes(currentId) && item.participantIds.includes(partnerId)
@@ -140,7 +177,16 @@ export default function ChatPage() {
               partnerId,
               partnerName,
               partnerPhoto: relatedBooking?.mentorPhoto || '',
-              messages: [],
+              messages: [
+                {
+                  id: `bot-intro-${Date.now()}`,
+                  senderId: 'mentora-bot',
+                  senderRole: 'bot',
+                  mode: 'bot',
+                  content: `Halo! Saya Asisten Bot Mentora untuk ruang diskusi bersama ${partnerName}. Pilih pertanyaan cepat di bawah untuk jawaban instan, atau aktifkan "Chat Langsung ke Mentor" untuk berdiskusi secara real-time.`,
+                  createdAt: new Date().toISOString(),
+                },
+              ],
             };
             stored = [selected, ...stored];
           }
@@ -150,11 +196,22 @@ export default function ChatPage() {
             return;
           }
 
+          // Sinkronisasi awal dari server /api/chat
+          try {
+            const srvRes = await fetch(`/api/chat?roomId=${encodeURIComponent(selected.id)}`);
+            if (srvRes.ok) {
+              const srvData = await srvRes.json();
+              selected = mergeServerMessages(selected, srvData.messages || []);
+              stored = stored.map((r) => (r.id === selected!.id ? selected! : r));
+            }
+          } catch {
+            // fallback localStorage
+          }
+
           localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
           setAllRooms(stored);
           setCurrentRoom(selected);
         } else {
-          // Jika tidak ada partnerId di URL, buka room pertama yang tersedia
           const myRooms = stored.filter((r) => r.participantIds.includes(currentId));
           setAllRooms(stored);
           if (myRooms.length > 0) {
@@ -174,17 +231,78 @@ export default function ChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [router, partnerId, partnerName]);
+  }, [router, partnerId, partnerName, mergeServerMessages]);
+
+  // Real-time polling & cross-tab BroadcastChannel sync saat ruang chat terbuka
+  useEffect(() => {
+    if (!currentRoom || !userId) return;
+
+    const syncFromStorage = () => {
+      try {
+        const stored: ChatRoom[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        const fresh = stored.find((r) => r.id === currentRoom.id);
+        if (fresh && fresh.messages.length !== currentRoom.messages.length) {
+          setAllRooms(stored);
+          setCurrentRoom(fresh);
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    window.addEventListener('storage', syncFromStorage);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('mentora_realtime_chat');
+      bc.onmessage = (ev) => {
+        if (ev.data?.roomId === currentRoom.id) {
+          syncFromStorage();
+        }
+      };
+    }
+
+    const pollTimer = window.setInterval(async () => {
+      try {
+        const res = await fetch(`/api/chat?roomId=${encodeURIComponent(currentRoom.id)}`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.messages) && data.messages.length > 0) {
+          setCurrentRoom((prev) => {
+            if (!prev || prev.id !== currentRoom.id) return prev;
+            const merged = mergeServerMessages(prev, data.messages);
+            if (merged.messages.length === prev.messages.length) return prev;
+            const stored: ChatRoom[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            const updated = stored.map((r) => (r.id === merged.id ? merged : r));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+            setAllRooms(updated);
+            return merged;
+          });
+        }
+      } catch {
+        // ignore network hiccups
+      }
+    }, 3000);
+
+    return () => {
+      window.removeEventListener('storage', syncFromStorage);
+      bc?.close();
+      window.clearInterval(pollTimer);
+    };
+  }, [currentRoom?.id, currentRoom?.messages.length, userId, mergeServerMessages]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [currentRoom?.messages.length]);
+  }, [currentRoom?.messages.length, botTyping]);
 
-  // Cari sesi yang relevan dengan partner yang sedang dibuka
+  // Cari sesi aktif (PENDING / CONFIRMED / BOOKED) dengan partner yang sedang dibuka
   const activeSession = useMemo(() => {
     if (!currentRoom) return null;
     return bookedSessions.find(
-      (b) => String(b.mentorId) === String(currentRoom.partnerId) && b.status === 'BOOKED'
+      (b) =>
+        String(b.mentorId) === String(currentRoom.partnerId) && isActiveBooking(b.status),
     );
   }, [bookedSessions, currentRoom]);
 
@@ -199,30 +317,183 @@ export default function ChatPage() {
     );
   };
 
-  const sendMessage = (event?: FormEvent) => {
-    event?.preventDefault();
-    const content = message.trim();
-    if (!content || !currentRoom || !currentRoom.participantIds.includes(userId)) return;
+  // Generator jawaban otomatis Asisten Bot Mentora berdasarkan FAQ & jadwal mentor real
+  const generateBotReply = (query: string): { reply: string; matchedFaq: boolean } => {
+    const q = query.toLowerCase();
+    const mName = currentRoom?.partnerName || 'Mentor';
 
-    const newMessage: ChatMessage = {
-      id: `${Date.now()}`,
-      senderId: userId,
-      content,
-      createdAt: new Date().toISOString(),
+    if (q.includes('jadwal') || q.includes('kosong') || q.includes('available') || q.includes('kapan') || q.includes('jam')) {
+      const mId = Number(currentRoom?.partnerId || 0);
+      const slots = getMentorAvailabilitySlots(mId, mName);
+      const openSlots = slots
+        .filter(
+          (s) =>
+            !bookedSessions.some(
+              (b) =>
+                isActiveBooking(b.status) &&
+                String(b.mentorId) === String(mId) &&
+                hasTimeOverlap(b.tanggalSesi, b.jamMulai, b.jamSelesai, s.tanggal, s.jamMulai, s.jamSelesai),
+            ),
+        )
+        .slice(0, 4);
+
+      if (openSlots.length > 0) {
+        const listText = openSlots
+          .map((s) => `• ${s.tanggal} (${s.jamMulai}–${s.jamSelesai} WIB · ${s.metode})`)
+          .join('\n');
+        return {
+          matchedFaq: true,
+          reply: `Berikut jadwal kosong terbaru dari ${mName} yang masih tersedia:\n${listText}\n\nKamu bisa langsung memesannya melalui tombol "Pesan Sesi" pada profil mentor agar tidak bentrok.`,
+        };
+      }
+      return {
+        matchedFaq: true,
+        reply: `Saat ini semua slot bawaan ${mName} sudah terisi. Silakan kirim pesan langsung ke ${mName} menggunakan mode "Chat Langsung ke Mentor" untuk menanyakan waktu alternatif.`,
+      };
+    }
+
+    if (q.includes('siap') || q.includes('persiapan') || q.includes('bawa') || q.includes('materi')) {
+      const skillText = activeSession?.skill || 'materi pilihanmu';
+      return {
+        matchedFaq: true,
+        reply: `Persiapan sebelum sesi ${skillText} bersama ${mName}:\n1. Catat 2–3 pertanyaan atau kendala utama yang ingin dibahas.\n2. Siapkan file proyek, kode, atau desain (Figma/GitHub/dokumen) agar sesi lebih praktik.\n3. Pastikan koneksi internet stabil (jika Daring) atau hadir 5 menit lebih awal (jika Tatap Muka).`,
+      };
+    }
+
+    if (q.includes('biaya') || q.includes('bayar') || q.includes('gratis') || q.includes('poin') || q.includes('edupoint') || q.includes('sertifikat')) {
+      return {
+        matchedFaq: true,
+        reply: `Mentora adalah platform pertukaran keahlian antarmahasiswa tanpa biaya berlangganan komersial. Mentor mendapatkan EduPoints setelah membimbing sesi belajar yang nantinya bisa ditukarkan menjadi E-Certificate resmi dari Admin Mentora.`,
+      };
+    }
+
+    if (q.includes('reschedule') || q.includes('ubah jadwal') || q.includes('ganti jadwal') || q.includes('batal')) {
+      return {
+        matchedFaq: true,
+        reply: `Untuk mengubah jadwal (reschedule) atau membatalkan sesi:\n• Buka menu Dashboard → Sesi Belajar.\n• Klik "Batalkan sesi" jika ingin memilih slot baru yang tersedia.\n• Sebaiknya kabari ${mName} minimal 2 jam sebelumnya lewat mode "Chat Langsung ke Mentor".`,
+      };
+    }
+
+    if (q.includes('link') || q.includes('meet') || q.includes('zoom') || q.includes('lokasi') || q.includes('tempat') || q.includes('dimana')) {
+      if (activeSession) {
+        return {
+          matchedFaq: true,
+          reply: `Informasi lokasi/tautan sesi aktifmu bersama ${mName}:\n• Metode: ${activeSession.metode}\n• Platform / Tempat: ${activeSession.lokasi}\n• Jadwal: ${activeSession.tanggalSesi} (${activeSession.jamMulai}–${activeSession.jamSelesai} WIB)\n\nJika butuh tautan rapat spesifik, klik tombol di bawah untuk menanyakan langsung ke ${mName}.`,
+        };
+      }
+      return {
+        matchedFaq: true,
+        reply: `Saat memesan sesi belajar, kamu dapat memilih platform online (Google Meet, Zoom, Microsoft Teams, Discord) atau lokasi kampus (Open Library, TULT, GKU, Student Center) dari menu dropdown yang tersedia.`,
+      };
+    }
+
+    if (q.includes('halo') || q.includes('hai') || q.includes('selamat') || q.includes('terima kasih') || q.includes('makasih')) {
+      return {
+        matchedFaq: true,
+        reply: `Halo kembali, ${userName}! Ada yang bisa Asisten Bot Mentora bantu seputar jadwal, persiapan sesi, atau lokasi belajar? Jika ingin menyapa ${mName} secara langsung, klik mode "Chat Langsung ke Mentor (Real-time)" ya!`,
+      };
+    }
+
+    return {
+      matchedFaq: false,
+      reply: `Pertanyaanmu cukup spesifik sehingga lebih tepat dijawab langsung oleh ${mName}. Kamu bisa klik tombol "Kirim langsung ke Mentor (Real-time)" di bawah agar pesan ini diteruskan secara real-time!`,
     };
+  };
 
-    const nextRoom = {
-      ...currentRoom,
-      messages: [...currentRoom.messages, newMessage],
+  const appendMessagesToRoom = (newMsgs: ChatMessage[], targetRoom: ChatRoom) => {
+    const nextRoom: ChatRoom = {
+      ...targetRoom,
+      messages: [...targetRoom.messages, ...newMsgs],
     };
 
     const stored: ChatRoom[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    const updatedStored = stored.map((item) => (item.id === nextRoom.id ? nextRoom : item));
+    const exists = stored.some((item) => item.id === nextRoom.id);
+    const updatedStored = exists
+      ? stored.map((item) => (item.id === nextRoom.id ? nextRoom : item))
+      : [nextRoom, ...stored];
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedStored));
     setAllRooms(updatedStored);
     setCurrentRoom(nextRoom);
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel('mentora_realtime_chat');
+      bc.postMessage({ roomId: nextRoom.id });
+      bc.close();
+    }
+
+    return nextRoom;
+  };
+
+  const persistMessageToServer = (roomId: string, msg: ChatMessage) => {
+    fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: msg.id,
+        roomId,
+        content: msg.content,
+        senderRole: msg.senderRole || 'user',
+        mode: msg.mode || 'direct',
+        createdAt: msg.createdAt,
+      }),
+    }).catch(() => {});
+  };
+
+  const sendTextMessage = (rawText: string, overrideMode?: 'bot' | 'direct') => {
+    const content = rawText.trim();
+    if (!content || !currentRoom || !currentRoom.participantIds.includes(userId)) return;
+
+    const effectiveMode = overrideMode || chatMode;
+
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      senderId: userId,
+      senderRole: 'user',
+      mode: effectiveMode,
+      content,
+      createdAt: new Date().toISOString(),
+    };
+
+    const updatedRoom = appendMessagesToRoom([userMsg], currentRoom);
+    persistMessageToServer(updatedRoom.id, userMsg);
     setMessage('');
+
+    // Jika mode Bot FAQ Otomatis aktif, berikan balasan otomatis cepat
+    if (effectiveMode === 'bot') {
+      setBotTyping(true);
+      const { reply, matchedFaq } = generateBotReply(content);
+      window.setTimeout(() => {
+        const botMsg: ChatMessage = {
+          id: `bot-${Date.now()}`,
+          senderId: 'mentora-bot',
+          senderRole: 'bot',
+          mode: 'bot',
+          content: reply,
+          createdAt: new Date().toISOString(),
+          forwardQuery: matchedFaq ? undefined : content,
+        };
+        setCurrentRoom((latestRoom) => {
+          if (!latestRoom || latestRoom.id !== updatedRoom.id) return latestRoom;
+          const next = appendMessagesToRoom([botMsg], latestRoom);
+          persistMessageToServer(next.id, botMsg);
+          return next;
+        });
+        setBotTyping(false);
+      }, 450);
+    }
+  };
+
+  const sendMessage = (event?: FormEvent) => {
+    event?.preventDefault();
+    sendTextMessage(message);
+  };
+
+  const handleForwardToMentor = (queryText?: string) => {
+    setChatMode('direct');
+    if (queryText) {
+      sendTextMessage(queryText, 'direct');
+    }
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -249,20 +520,20 @@ export default function ChatPage() {
             </Link>
             <span aria-hidden="true" className="h-4 border-l border-line" />
             <span className="text-xs font-semibold text-ink-muted">
-              Ruang Diskusi & Sesi Belajar
+              Ruang Diskusi &amp; Sesi Belajar
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-canvas border border-line px-3 py-1 text-[11px] font-bold text-ink-secondary flex items-center gap-1.5">
+            <span className="rounded-full bg-surface border border-line px-3 py-1 text-[11px] font-bold text-ink-secondary flex items-center gap-1.5 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-              <span>Real-time Chat Aktif</span>
+              <span>Real-time &amp; Asisten Bot Aktif</span>
             </span>
           </div>
         </div>
 
         {/* Main Chat Box Container */}
-        <section className="flex-1 overflow-hidden rounded-3xl border border-line bg-surface shadow-soft-card min-h-[620px] flex flex-col md:flex-row">
+        <section className="flex-1 overflow-hidden rounded-3xl border border-line bg-surface shadow-soft-card min-h-[640px] flex flex-col md:flex-row">
           {loading ? (
             <div className="flex flex-1 items-center justify-center gap-3 text-ink-muted">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -290,7 +561,6 @@ export default function ChatPage() {
                   </span>
                 </div>
 
-                {/* List Room */}
                 <div className="flex-1 overflow-y-auto divide-y divide-line">
                   {allRooms.length > 0 ? (
                     allRooms.map((r) => {
@@ -303,7 +573,7 @@ export default function ChatPage() {
                           className={`w-full p-4 text-left transition flex items-start gap-3 ${
                             isSelected
                               ? 'bg-primary-tint border-l-4 border-primary shadow-xs'
-                              : 'hover:bg-primary-tint'
+                              : 'hover:bg-primary-tint/50'
                           }`}
                         >
                           {r.partnerPhoto ? (
@@ -362,7 +632,7 @@ export default function ChatPage() {
                 {currentRoom ? (
                   <>
                     {/* Header Chat */}
-                    <header className="p-4 sm:px-6 border-b border-line flex items-center justify-between bg-surface">
+                    <header className="p-4 sm:px-6 border-b border-line flex flex-wrap items-center justify-between gap-3 bg-surface">
                       <div className="flex items-center gap-3 min-w-0">
                         {currentRoom.partnerPhoto ? (
                           <img
@@ -381,17 +651,21 @@ export default function ChatPage() {
                             <ShieldCheck className="w-4 h-4 text-success shrink-0" />
                           </h1>
                           <p className="text-[11px] text-ink-muted truncate">
-                            Diskusi pertukaran skill & koordinasi sesi belajar
+                            {chatMode === 'bot'
+                              ? 'Mode Asisten Bot Otomatis (FAQ Cepat)'
+                              : 'Mode Chat Langsung ke Mentor (Real-time)'}
                           </p>
                         </div>
                       </div>
 
-                      <Link
-                        href={`/mentors/${currentRoom.partnerId}`}
-                        className="px-3 py-1.5 rounded-xl border border-line hover:bg-canvas text-[11px] font-bold text-ink-secondary transition shrink-0 hidden sm:inline-block"
-                      >
-                        Lihat Profil Mentor
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/mentors/${currentRoom.partnerId}`}
+                          className="px-3 py-1.5 rounded-xl border border-line hover:bg-canvas text-[11px] font-bold text-ink-secondary transition shrink-0"
+                        >
+                          Lihat Profil Mentor
+                        </Link>
+                      </div>
                     </header>
 
                     {/* Banner Info Sesi yang Dipesan */}
@@ -402,13 +676,21 @@ export default function ChatPage() {
                             <Calendar className="w-4 h-4" />
                           </div>
                           <div>
-                            <p className="text-xs font-bold text-ink flex items-center gap-1.5">
+                            <p className="text-xs font-bold text-ink flex flex-wrap items-center gap-1.5">
                               <span>Sesi Belajar: {activeSession.skill}</span>
-                              <span className="px-2 py-0.5 rounded-full bg-success-tint text-success border border-success-soft text-[10px] font-extrabold">
-                                Terkonfirmasi
+                              <span
+                                className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${
+                                  activeSession.status === 'PENDING'
+                                    ? 'bg-warning-tint text-warning-accent border-warning-soft'
+                                    : 'bg-success-tint text-success border-success-soft'
+                                }`}
+                              >
+                                {activeSession.status === 'PENDING'
+                                  ? 'Menunggu Persetujuan'
+                                  : 'Terkonfirmasi'}
                               </span>
                             </p>
-                            <p className="text-[11px] text-ink-muted flex items-center gap-2 mt-0.5">
+                            <p className="text-[11px] text-ink-muted flex flex-wrap items-center gap-2 mt-0.5">
                               <span className="flex items-center gap-1">
                                 <Clock className="w-3 h-3 text-ink-muted" />
                                 {activeSession.tanggalSesi} ({activeSession.jamMulai} -{' '}
@@ -435,30 +717,62 @@ export default function ChatPage() {
 
                     {/* Chat Messages Stream */}
                     <div className="flex-1 space-y-4 overflow-y-auto bg-canvas p-4 sm:p-6">
-                      <div className="mx-auto max-w-md rounded-2xl border border-line bg-surface p-3.5 text-center text-xs leading-relaxed text-ink-muted shadow-soft-card">
+                      <div className="mx-auto max-w-lg rounded-2xl border border-line bg-surface p-3.5 text-center text-xs leading-relaxed text-ink-muted shadow-soft-card">
                         Ruang diskusi privat bersama{' '}
-                        <strong className="text-ink">{currentRoom.partnerName}</strong>.
-                        Sepakati topik materi, media belajar, dan persiapan sesi di sini.
+                        <strong className="text-ink">{currentRoom.partnerName}</strong>. Gunakan{' '}
+                        <strong className="text-primary">Bot FAQ Otomatis</strong> untuk jawaban cepat, atau beralih ke{' '}
+                        <strong className="text-success">Chat Langsung ke Mentor</strong> untuk komunikasi real-time.
                       </div>
 
                       {currentRoom.messages.map((item) => {
                         const isMe = item.senderId === userId;
+                        const isBot = item.senderRole === 'bot' || item.senderId === 'mentora-bot';
                         return (
                           <div
                             key={item.id}
                             className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
                           >
                             <div
-                              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm leading-relaxed shadow-soft-card ${
+                              className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm leading-relaxed shadow-soft-card ${
                                 isMe
                                   ? 'rounded-tr-xs border border-primary-soft bg-primary-tint text-ink'
-                                  : 'rounded-tl-xs border border-line bg-surface text-ink'
+                                  : isBot
+                                    ? 'rounded-tl-xs border border-primary/25 bg-surface text-ink'
+                                    : 'rounded-tl-xs border border-line bg-surface text-ink'
                               }`}
                             >
+                              {isBot && (
+                                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-primary">
+                                  <Bot className="size-3.5" />
+                                  <span>Asisten Bot Mentora · Jawaban Otomatis</span>
+                                </div>
+                              )}
+                              {isMe && item.mode === 'direct' && (
+                                <div className="mb-1 flex items-center justify-end gap-1 text-[10px] font-bold text-success">
+                                  <UserCheck className="size-3" />
+                                  <span>Terkirim langsung ke Mentor (Real-time)</span>
+                                </div>
+                              )}
                               <p className="whitespace-pre-wrap">{item.content}</p>
-                              <time
-                                className="mt-1 block text-right text-[10px] font-medium text-ink-muted"
-                              >
+
+                              {isBot && (
+                                <div className="mt-2.5 pt-2 border-t border-line/70 flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleForwardToMentor(item.forwardQuery)}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-primary hover:text-white transition"
+                                  >
+                                    <UserCheck className="size-3.5" />
+                                    <span>
+                                      {item.forwardQuery
+                                        ? `Teruskan pertanyaan ini ke ${currentRoom.partnerName} (Real-time)`
+                                        : `Tanya langsung ke ${currentRoom.partnerName} (Real-time)`}
+                                    </span>
+                                  </button>
+                                </div>
+                              )}
+
+                              <time className="mt-1 block text-right text-[10px] font-medium text-ink-muted">
                                 {new Date(item.createdAt).toLocaleTimeString('id-ID', {
                                   hour: '2-digit',
                                   minute: '2-digit',
@@ -468,7 +782,82 @@ export default function ChatPage() {
                           </div>
                         );
                       })}
+
+                      {botTyping && (
+                        <div className="flex justify-start">
+                          <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-xs border border-primary/20 bg-surface px-4 py-2.5 text-xs text-ink-muted shadow-soft-card">
+                            <Bot className="size-4 text-primary animate-bounce" />
+                            <span>Asisten Bot sedang menyiapkan jawaban...</span>
+                          </div>
+                        </div>
+                      )}
+
                       <div ref={messagesEndRef} />
+                    </div>
+
+                    {/* Panel Pilihan Mode (Bot FAQ vs Langsung ke Mentor Real-time) + Quick FAQ Chips */}
+                    <div className="border-t border-line bg-canvas/70 px-3 py-2.5 sm:px-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div
+                          role="tablist"
+                          aria-label="Mode pesan"
+                          className="inline-flex rounded-xl border border-line bg-surface p-1 shadow-2xs"
+                        >
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={chatMode === 'bot'}
+                            onClick={() => setChatMode('bot')}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                              chatMode === 'bot'
+                                ? 'bg-primary text-white shadow-2xs'
+                                : 'text-ink-secondary hover:text-ink'
+                            }`}
+                          >
+                            <Bot className="size-3.5" />
+                            <span>Bantuan Bot (FAQ Otomatis)</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={chatMode === 'direct'}
+                            onClick={() => setChatMode('direct')}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                              chatMode === 'direct'
+                                ? 'bg-success text-white shadow-2xs'
+                                : 'text-ink-secondary hover:text-ink'
+                            }`}
+                          >
+                            <UserCheck className="size-3.5" />
+                            <span>Tanya Langsung ke Mentor (Real-time)</span>
+                          </button>
+                        </div>
+
+                        <span className="text-[11px] font-medium text-ink-muted">
+                          {chatMode === 'bot'
+                            ? 'Jawaban otomatis instan untuk pertanyaan umum'
+                            : `Terkirim langsung real-time ke ${currentRoom.partnerName}`}
+                        </span>
+                      </div>
+
+                      {chatMode === 'bot' && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-primary">
+                            <Sparkles className="size-3.5" />
+                            <span>Sering ditanyakan:</span>
+                          </span>
+                          {QUICK_FAQ_ITEMS.map((faq) => (
+                            <button
+                              key={faq.id}
+                              type="button"
+                              onClick={() => sendTextMessage(faq.query, 'bot')}
+                              className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink-secondary transition hover:border-primary hover:bg-primary-soft/50 hover:text-primary"
+                            >
+                              {faq.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {/* Chat Input Bar */}
@@ -481,16 +870,27 @@ export default function ChatPage() {
                         onChange={(e) => setMessage(e.target.value)}
                         onKeyDown={handleKeyDown}
                         rows={1}
-                        placeholder="Tulis pesan... (Enter untuk kirim)"
+                        placeholder={
+                          chatMode === 'bot'
+                            ? 'Ketik pertanyaan umum untuk Asisten Bot Mentora... (Enter untuk kirim)'
+                            : `Tulis pesan langsung ke ${currentRoom.partnerName} secara real-time... (Enter untuk kirim)`
+                        }
                         className="max-h-28 min-h-11 flex-1 resize-y rounded-2xl border border-line px-4 py-2.5 text-xs sm:text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-accent/20"
                       />
                       <button
                         type="submit"
                         disabled={!message.trim()}
                         aria-label="Kirim pesan"
-                        className="h-11 w-11 rounded-2xl action-primary disabled:opacity-50 flex items-center justify-center shrink-0 transition shadow-xs"
+                        className={`h-11 px-4 rounded-2xl disabled:opacity-50 flex items-center justify-center gap-1.5 shrink-0 text-xs font-bold text-white transition shadow-xs ${
+                          chatMode === 'direct'
+                            ? 'bg-success hover:bg-success/90'
+                            : 'action-primary'
+                        }`}
                       >
                         <Send className="h-4 w-4" />
+                        <span className="hidden sm:inline">
+                          {chatMode === 'bot' ? 'Tanya Bot' : 'Kirim Real-time'}
+                        </span>
                       </button>
                     </form>
                   </>

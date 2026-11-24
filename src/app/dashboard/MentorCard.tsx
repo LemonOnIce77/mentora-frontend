@@ -2,25 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, MapPin, Video } from "lucide-react";
+import { CheckCircle2, ChevronRight, MapPin, MessageCircle, Navigation, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BookingMentor } from "@/components/BookingModal";
 import { cleanInitials } from "./DashboardNavigation";
 
 export interface MentorCardData extends BookingMentor {
   domisili?: string;
+  city?: string;
+  latitude?: number;
+  longitude?: number;
+  distanceKm?: number;
   bio?: string;
   modeSesi?: string;
   totalPoin?: number;
 }
 
-/* Jiro-inspired Minimal Student Mentor Card:
- * - Clean rounded-2xl with hairline border (border-line) & subtle soft card shadow
- * - Soft brand avatar (bg-primary-soft text-primary)
- * - Academic info with inline verified check
- * - Pill chips with subtle emerald dot indicator
- * - Proportional hairline footer with availability indicator & crisp CTAs
- */
 export default function MentorCard({
   mentor,
   own,
@@ -84,11 +81,17 @@ export default function MentorCard({
                 </p>
               )}
 
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-ink-muted">
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted">
                 {mentor.domisili && (
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="size-3" />
                     <span>{mentor.domisili}</span>
+                  </span>
+                )}
+                {typeof mentor.distanceKm === "number" && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
+                    <Navigation className="size-2.5" />
+                    <span>{mentor.distanceKm} km</span>
                   </span>
                 )}
                 {mentor.domisili && <span aria-hidden="true">·</span>}
@@ -145,7 +148,7 @@ export default function MentorCard({
         )}
       </div>
 
-      {/* Footer: Balanced Dual Action Bar (No awkward wrapping!) */}
+      {/* Footer: Balanced Action Bar */}
       <div className="flex items-center gap-2 border-t border-line/70 bg-canvas/40 p-3 sm:px-5 sm:py-3.5 rounded-b-2xl">
         <Link
           href={`/mentors/${mentor.id}`}
@@ -154,14 +157,24 @@ export default function MentorCard({
           Lihat profil
         </Link>
         {!own ? (
-          <button
-            type="button"
-            onClick={() => onBook(mentor)}
-            className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-primary py-2 text-center text-xs font-bold text-white shadow-2xs transition-all hover:bg-primary-accent active:scale-[0.98]"
-          >
-            <span>Pesan sesi</span>
-            <ChevronRight className="size-3.5" aria-hidden="true" />
-          </button>
+          <>
+            <Link
+              href={`/chat?partnerId=${mentor.id}&name=${encodeURIComponent(mentor.namaLengkap)}`}
+              title={`Chat ${mentor.namaLengkap}`}
+              aria-label={`Buka chat dengan ${mentor.namaLengkap}`}
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink-secondary shadow-2xs transition-all hover:border-primary hover:text-primary active:scale-[0.98]"
+            >
+              <MessageCircle className="size-4" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => onBook(mentor)}
+              className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-primary py-2 text-center text-xs font-bold text-white shadow-2xs transition-all hover:bg-primary-accent active:scale-[0.98]"
+            >
+              <span>Pesan sesi</span>
+              <ChevronRight className="size-3.5" aria-hidden="true" />
+            </button>
+          </>
         ) : (
           <Link
             href="/dashboard?tab=apply"

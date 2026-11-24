@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  Award,
   Calendar,
   Check,
   CheckCircle2,
@@ -13,8 +15,10 @@ import {
   Edit3,
   FileText,
   Loader2,
+  LocateFixed,
   MapPin,
   MessageCircle,
+  Navigation,
   Plus,
   RefreshCw,
   Search,
@@ -26,6 +30,12 @@ import {
 } from "lucide-react";
 import { uploadMentorDocument } from "@/lib/upload-mentor-document";
 import { dayInWib } from "@/lib/session-date";
+import {
+  CITY_COORDINATES,
+  extractCityName,
+  haversineKm,
+  resolveCoordinates,
+} from "@/lib/community-mentors";
 import { cn } from "@/lib/utils";
 import MentorDocumentType from "@/components/MentorDocumentType";
 import Navbar from "@/components/Navbar";
@@ -50,6 +60,16 @@ import DashboardNavigation, {
 import AdminOverview from "./DashboardOverview";
 import StudyAgenda from "./StudyAgenda";
 import MentorCard from "./MentorCard";
+import AvailabilityManager from "./AvailabilityManager";
+
+const PartnerMap = dynamic(() => import("@/components/PartnerMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="rounded-2xl border border-line bg-surface p-6 text-center text-xs font-semibold text-ink-muted">
+      Memuat peta sebaran mentor...
+    </div>
+  ),
+});
 
 interface CurrentUser {
   id: number;
@@ -107,6 +127,10 @@ interface MentorUser {
   prodi?: string;
   semester?: string;
   domisili?: string;
+  city?: string;
+  latitude?: number;
+  longitude?: number;
+  distanceKm?: number;
   bio?: string;
   fotoProfil?: string;
   totalPoin: number;
@@ -282,7 +306,9 @@ export default function DashboardPage() {
     searchParams.get("tab"),
     user?.role === "Admin",
   );
-  const showCalendar = searchParams.get("view") === "calendar";
+  const sessionView = searchParams.get("view") || "list";
+  const showCalendar = sessionView === "calendar";
+  const showAvailability = sessionView === "availability";
 
   const [bookedSessions, setBookedSessions] = useState<BookedSession[]>([]);
   const [bookingMentor, setBookingMentor] = useState<BookingMentor | null>(
@@ -351,6 +377,19 @@ export default function DashboardPage() {
   const [mentorListRetry, setMentorListRetry] = useState(0);
   const [searchMentorQuery, setSearchMentorQuery] = useState("");
   const [selectedSkillFilter, setSelectedSkillFilter] = useState("");
+  const [selectedCityFilter, setSelectedCityFilter] = useState("");
+  const [nearbyLocation, setNearbyLocation] = useState<{
+    latitude: number;
+    longitude: number;
+    label: string;
+  } | null>(null);
+  const [locatingNearby, setLocatingNearby] = useState(false);
+  const [nearbyRadius, setNearbyRadius] = useState<number | null>(null);
+  const [mentorSort, setMentorSort] = useState<"default" | "distance" | "poin">("default");
+  const [showNearbyMap, setShowNearbyMap] = useState(false);
+  const [nearbyStatusMsg, setNearbyStatusMsg] = useState("");
+  const [certSubmitting, setCertSubmitting] = useState(false);
+  const [certSuccessMsg, setCertSuccessMsg] = useState("");
 
   // Admin applications state
   const [applications, setApplications] = useState<MentorApplication[]>([]);
@@ -708,8 +747,88 @@ export default function DashboardPage() {
       (s) => String(s.tipe || (s as any).type).toUpperCase() === "LEARN",
     ) || [];
 
+  const activateNearbyFinder = () => {
+    setLocatingNearby(true);
+    setNearbyStatusMsg("");
+
+    const applyFallback = () => {
+      const userCity = extractCityName(user?.domisili);
+      const cityKey = userCity.toLowerCase();
+      const matchedCity = CITY_COORDINATES[cityKey] || CITY_COORDINATES.bandung;
+      setNearbyLocation({
+        latitude: matchedCity.lat,
+        longitude: matchedCity.lng,
+        label: matchedCity.label,
+      });
+      setMentorSort("distance");
+      setNearbyStatusMsg(
+        `Menggunakan titik pusat ${matchedCity.label} untuk menyusun mentor terdekat.`,
+      );
+      setLocatingNearby(false);
+    };
+
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      applyFallback();
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const next = {
+          latitude: Number(coords.latitude.toFixed(6)),
+          longitude: Number(coords.longitude.toFixed(6)),
+          label: "Lokasi GPS Kamu",
+        };
+        setNearbyLocation(next);
+        setMentorSort("distance");
+        setNearbyStatusMsg("Lokasi GPS aktif — mentor diurutkan dari jarak terdekat.");
+        setLocatingNearby(false);
+        fetch("/api/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ latitude: next.latitude, longitude: next.longitude }),
+        }).catch(() => {});
+      },
+      applyFallback,
+      { timeout: 8000, enableHighAccuracy: true },
+    );
+  };
+
+  const handleRequestCertificate = async () => {
+    if (!user || certSubmitting) return;
+    setCertSubmitting(true);
+    setCertSuccessMsg("");
+    try {
+      const topSkill =
+        taughtSkills[0]?.skill?.namaSkill ||
+        (taughtSkills[0] as any)?.namaSkill ||
+        "Peer Mentoring";
+      const res = await fetch("/api/admin/certificates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          certificateTitle: `E-Certificate Peer Mentor Aktif — ${topSkill}`,
+          skillFocus: topSkill,
+          pointsRedeemed: Math.min(user.totalPoin || 30, 50),
+          totalSessionsCompleted: Math.max(bookedSessions.length, 4),
+        }),
+      });
+      if (res.ok) {
+        setCertSuccessMsg(
+          "Pengajuan E-Certificate berhasil dikirim ke Admin Mentora untuk diverifikasi dan diterbitkan!",
+        );
+      }
+    } catch {
+      alert("Gagal mengirim pengajuan sertifikat.");
+    } finally {
+      setCertSubmitting(false);
+    }
+  };
+
   const query = searchMentorQuery.trim().toLocaleLowerCase("id");
-  const hasActiveFilter = Boolean(query || selectedSkillFilter);
+  const hasActiveFilter = Boolean(
+    query || selectedSkillFilter || selectedCityFilter || nearbyRadius !== null,
+  );
   const skillOptions = Array.from(
     new Set(
       mentors.flatMap((mentor) =>
@@ -718,26 +837,92 @@ export default function DashboardPage() {
     ),
   ).sort((a, b) => a.localeCompare(b, "id"));
 
-  const visibleMentors = mentors.filter(
-    (mentor) =>
-      !isSelfMentor(mentor) &&
-      (!selectedSkillFilter ||
-        mentor.skills.some(
+  const enrichedMentors = mentors
+    .filter((mentor) => !isSelfMentor(mentor))
+    .map((mentor, idx) => {
+      const city = mentor.city || extractCityName(mentor.domisili);
+      const coords = resolveCoordinates(
+        mentor.domisili,
+        mentor.latitude,
+        mentor.longitude,
+        mentor.id || idx,
+      );
+      const distanceKm = nearbyLocation
+        ? haversineKm(
+            nearbyLocation.latitude,
+            nearbyLocation.longitude,
+            coords.latitude,
+            coords.longitude,
+          )
+        : mentor.distanceKm;
+      return {
+        ...mentor,
+        city,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        distanceKm,
+      };
+    });
+
+  const cityOptions = Array.from(
+    new Set(enrichedMentors.map((m) => m.city).filter((c): c is string => Boolean(c && c !== "Lainnya"))),
+  ).sort((a, b) => a.localeCompare(b, "id"));
+
+  const visibleMentors = enrichedMentors
+    .filter((mentor) => {
+      if (
+        selectedSkillFilter &&
+        !mentor.skills.some(
           (item) => (item.skill?.namaSkill || (item as any).namaSkill) === selectedSkillFilter,
-        )) &&
-      [
-        mentor.namaLengkap,
-        mentor.namaPanggilan,
-        mentor.universitas,
-        mentor.prodi,
-      ].some((value) => value?.toLocaleLowerCase("id").includes(query)),
-  );
+        )
+      ) {
+        return false;
+      }
+      if (
+        selectedCityFilter &&
+        mentor.city?.toLowerCase() !== selectedCityFilter.toLowerCase() &&
+        !mentor.domisili?.toLowerCase().includes(selectedCityFilter.toLowerCase())
+      ) {
+        return false;
+      }
+      if (
+        nearbyLocation &&
+        nearbyRadius !== null &&
+        typeof mentor.distanceKm === "number" &&
+        mentor.distanceKm > nearbyRadius
+      ) {
+        return false;
+      }
+      if (
+        query &&
+        ![
+          mentor.namaLengkap,
+          mentor.namaPanggilan,
+          mentor.universitas,
+          mentor.prodi,
+          mentor.domisili,
+          mentor.city,
+        ].some((value) => value?.toLocaleLowerCase("id").includes(query))
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (mentorSort === "distance" && nearbyLocation) {
+        return (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity);
+      }
+      if (mentorSort === "poin") {
+        return (b.totalPoin ?? 0) - (a.totalPoin ?? 0);
+      }
+      return 0;
+    });
 
   const pendingApps = applications.filter((a) => a.status === "PENDING").length;
 
   const bookedDaysSet = new Set(
     bookedSessions
-      .filter((s) => s.status === "BOOKED")
+      .filter((s) => s.status === "BOOKED" || s.status === "CONFIRMED" || s.status === "PENDING")
       .map((s) => s.tanggalSesi),
   );
   const activeMiniDay = agendaDay ?? todayWib;
@@ -852,7 +1037,7 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-soft-card sm:p-5">
+              <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-soft-card sm:p-5 space-y-3.5">
                 <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
                   <div
                     role="search"
@@ -869,8 +1054,8 @@ export default function DashboardPage() {
                       onChange={(event) =>
                         setSearchMentorQuery(event.target.value)
                       }
-                      aria-label="Cari mentor, kampus, atau prodi"
-                      placeholder="Cari nama mentor, kampus, prodi..."
+                      aria-label="Cari mentor, kampus, prodi, atau daerah"
+                      placeholder="Cari nama mentor, kampus, prodi, daerah..."
                       className="w-full rounded-full border border-line bg-canvas py-2 pr-9 pl-10 text-xs text-ink placeholder:text-ink-muted transition-colors focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-primary-accent/20 sm:py-2.5 sm:pr-10 sm:pl-11 sm:text-sm"
                     />
                     {searchMentorQuery && (
@@ -921,7 +1106,146 @@ export default function DashboardPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Nearby Peer-Finder & Filter Wilayah Terintegrasi (FR-09) */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line/70 pt-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Filter Daerah / Kota */}
+                    <div className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-1.5">
+                      <MapPin className="size-3.5 text-primary shrink-0" />
+                      <label htmlFor="city-filter" className="sr-only">
+                        Filter Daerah
+                      </label>
+                      <select
+                        id="city-filter"
+                        value={selectedCityFilter}
+                        onChange={(e) => setSelectedCityFilter(e.target.value)}
+                        className="bg-transparent text-xs font-bold text-ink outline-none cursor-pointer"
+                      >
+                        <option value="">Semua Daerah</option>
+                        {cityOptions.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Tombol Aktifkan Nearby Peer-Finder */}
+                    <button
+                      type="button"
+                      onClick={activateNearbyFinder}
+                      disabled={locatingNearby}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition shadow-2xs disabled:opacity-60",
+                        nearbyLocation
+                          ? "border-primary bg-primary-soft text-primary"
+                          : "border-line bg-surface text-ink-secondary hover:border-primary hover:text-primary",
+                      )}
+                    >
+                      <LocateFixed
+                        className={cn("size-3.5", locatingNearby && "animate-spin")}
+                      />
+                      <span>
+                        {locatingNearby
+                          ? "Mencari lokasi..."
+                          : nearbyLocation
+                            ? `Terdekat (${nearbyLocation.label})`
+                            : "Nearby Peer-Finder (GPS)"}
+                      </span>
+                    </button>
+
+                    {/* Filter Radius Jarak saat Lokasi Aktif */}
+                    {nearbyLocation && (
+                      <select
+                        aria-label="Filter radius jarak"
+                        value={nearbyRadius === null ? "" : String(nearbyRadius)}
+                        onChange={(e) =>
+                          setNearbyRadius(e.target.value ? Number(e.target.value) : null)
+                        }
+                        className="rounded-xl border border-primary/30 bg-primary-soft/50 px-3 py-1.5 text-xs font-bold text-primary outline-none cursor-pointer"
+                      >
+                        <option value="">Semua Radius</option>
+                        <option value="5">Radius ≤ 5 km</option>
+                        <option value="15">Radius ≤ 15 km</option>
+                        <option value="50">Radius ≤ 50 km</option>
+                        <option value="150">Radius ≤ 150 km</option>
+                      </select>
+                    )}
+
+                    {/* Urutkan */}
+                    <select
+                      aria-label="Urutkan mentor"
+                      value={mentorSort}
+                      onChange={(e) => setMentorSort(e.target.value as any)}
+                      className="rounded-xl border border-line bg-canvas px-3 py-1.5 text-xs font-bold text-ink-secondary outline-none cursor-pointer"
+                    >
+                      <option value="default">Urutan Default</option>
+                      {nearbyLocation && (
+                        <option value="distance">Jarak Terdekat (km)</option>
+                      )}
+                      <option value="poin">EduPoints Tertinggi</option>
+                    </select>
+                  </div>
+
+                  {/* Toggle Peta Sebaran Mentor & Tautan Pencocokan */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-expanded={showNearbyMap}
+                      onClick={() => setShowNearbyMap((v) => !v)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition shadow-2xs",
+                        showNearbyMap
+                          ? "border-primary bg-primary text-white"
+                          : "border-line bg-surface text-primary hover:bg-primary-soft/50",
+                      )}
+                    >
+                      <Navigation className="size-3.5" />
+                      <span>{showNearbyMap ? "Tutup Peta" : "Peta Mentor"}</span>
+                    </button>
+
+                    {hasActiveFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchMentorQuery("");
+                          setSelectedSkillFilter("");
+                          setSelectedCityFilter("");
+                          setNearbyRadius(null);
+                        }}
+                        className="text-xs font-bold text-danger hover:underline px-1.5"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {nearbyStatusMsg && (
+                  <p className="text-[11px] font-medium text-primary">
+                    📍 {nearbyStatusMsg}
+                  </p>
+                )}
               </div>
+
+              {/* Peta Nearby Peer-Finder Interaktif */}
+              {showNearbyMap && (
+                <PartnerMap
+                  partners={visibleMentors.map((m) => ({
+                    id: String(m.id),
+                    namaLengkap: m.namaLengkap,
+                    domisili: m.domisili || m.city || "",
+                    universitas: m.universitas || "",
+                    modeSesi: m.modeSesi || "Fleksibel",
+                    skillsDitawarkan: (m.skills || [])
+                      .map((s) => s.skill?.namaSkill || (s as any).namaSkill || "")
+                      .filter(Boolean),
+                    isVerifiedMentor: true,
+                    distanceKm: m.distanceKm,
+                  }))}
+                />
+              )}
 
               {bookingDay && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary-soft bg-primary-soft/50 px-5 py-3 text-sm text-ink-secondary">
@@ -988,6 +1312,8 @@ export default function DashboardPage() {
                         onClick={() => {
                           setSearchMentorQuery("");
                           setSelectedSkillFilter("");
+                          setSelectedCityFilter("");
+                          setNearbyRadius(null);
                         }}
                         className="action-secondary inline-flex min-h-10 items-center rounded-full px-5 text-xs font-semibold transition-colors"
                       >
@@ -1024,28 +1350,33 @@ export default function DashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <nav
                   aria-label="Tampilan sesi belajar"
-                  className="inline-flex rounded-full border border-line bg-surface p-1 shadow-2xs"
+                  className="inline-flex flex-wrap rounded-full border border-line bg-surface p-1 shadow-2xs"
                 >
                   {[
                     {
                       label: "Daftar sesi",
-                      calendar: false,
+                      key: "list",
                       href: dashboardUrl("sessions"),
                     },
                     {
                       label: "Kalender",
-                      calendar: true,
+                      key: "calendar",
                       href: dashboardUrl("sessions") + "&view=calendar",
+                    },
+                    {
+                      label: "Jadwal ketersediaan",
+                      key: "availability",
+                      href: dashboardUrl("sessions") + "&view=availability",
                     },
                   ].map((view) => (
                     <Link
                       key={view.href}
                       href={view.href}
                       aria-current={
-                        showCalendar === view.calendar ? "page" : undefined
+                        sessionView === view.key ? "page" : undefined
                       }
                       className={`inline-flex min-h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors sm:text-sm ${
-                        showCalendar === view.calendar
+                        sessionView === view.key
                           ? "bg-primary-soft text-primary font-bold shadow-2xs"
                           : "text-ink-muted hover:text-ink"
                       }`}
@@ -1065,7 +1396,13 @@ export default function DashboardPage() {
                 </button>
               </div>
 
-              {showCalendar ? (
+              {showAvailability ? (
+                <AvailabilityManager
+                  mentorId={user.id}
+                  mentorName={user.namaLengkap || user.namaPanggilan || "Pengguna"}
+                  bookedSessions={bookedSessions}
+                />
+              ) : showCalendar ? (
                 <Frame>
                   <FramePanel padded={false}>
                     <StudyAgenda
@@ -1773,6 +2110,12 @@ export default function DashboardPage() {
                           </div>
                         )}
 
+                        {certSuccessMsg && (
+                          <div className="rounded-xl border border-success/25 bg-success-tint p-3 text-xs font-semibold text-success">
+                            ✓ {certSuccessMsg}
+                          </div>
+                        )}
+
                         <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
                           <Link
                             href={`/mentors/${user.id}`}
@@ -1780,6 +2123,19 @@ export default function DashboardPage() {
                           >
                             Lihat profil publik
                           </Link>
+                          <button
+                            type="button"
+                            onClick={handleRequestCertificate}
+                            disabled={certSubmitting}
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-warning-soft bg-warning-tint px-4 text-xs font-bold text-warning-accent transition hover:bg-warning-soft disabled:opacity-60 sm:text-sm"
+                          >
+                            <Award className="size-4" />
+                            <span>
+                              {certSubmitting
+                                ? "Mengirim pengajuan..."
+                                : "Ajukan E-Certificate"}
+                            </span>
+                          </button>
                           <Link
                             href={dashboardUrl("skills")}
                             className="action-secondary inline-flex min-h-10 items-center rounded-full px-5 text-xs font-semibold transition-colors sm:text-sm"

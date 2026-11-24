@@ -5,9 +5,12 @@ import {
   ArrowRight,
   Award,
   BarChart3,
+  CalendarDays,
   Clock,
   FileText,
+  Layers,
   ShieldCheck,
+  UserCheck,
   Users,
 } from "lucide-react";
 import type { Submission, SubmissionStatus, TabKey } from "./adminData";
@@ -17,6 +20,10 @@ type Props = {
   totalSubmissions: number;
   pendingCount: number;
   activeMentors: number;
+  totalUsersCount?: number;
+  onlineUsersCount?: number;
+  totalSkillsCount?: number;
+  pendingCertificatesCount?: number;
   onGoTo: (tab: TabKey) => void;
 };
 
@@ -50,6 +57,10 @@ export default function OverviewTab({
   totalSubmissions,
   pendingCount,
   activeMentors,
+  totalUsersCount = 0,
+  onlineUsersCount = 0,
+  totalSkillsCount = 0,
+  pendingCertificatesCount = 0,
   onGoTo,
 }: Props) {
   const approvedTotal = submissions.filter((s) => s.status === "approved").length;
@@ -250,48 +261,120 @@ export default function OverviewTab({
         </article>
       </div>
 
-      {/* Aksi Cepat */}
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      {/* Aksi Cepat Modul Admin */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <button
+          type="button"
+          onClick={() => onGoTo("accounts")}
+          className="group relative flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 text-left shadow-soft-card transition hover:border-primary/40 hover:bg-canvas hover:shadow-cloud sm:p-5"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary shadow-2xs">
+            <UserCheck className="h-5 w-5" strokeWidth={2.2} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold text-ink">
+              Akun Login &amp; Koin
+            </span>
+            <span className="mt-0.5 block text-xs text-ink-muted">
+              {totalUsersCount} akun terdaftar · {onlineUsersCount} sedang aktif login.
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-primary transition group-hover:translate-x-1" />
+        </button>
+
         <button
           type="button"
           onClick={() => onGoTo("verification")}
-          className="group relative flex items-center gap-4 rounded-2xl border border-line bg-surface p-5 text-left shadow-soft-card transition hover:border-primary/40 hover:bg-canvas hover:shadow-cloud sm:p-6"
+          className="group relative flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 text-left shadow-soft-card transition hover:border-primary/40 hover:bg-canvas hover:shadow-cloud sm:p-5"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary shadow-2xs">
-            <ShieldCheck className="h-6 w-6" strokeWidth={2.2} />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning-accent shadow-2xs">
+            <ShieldCheck className="h-5 w-5" strokeWidth={2.2} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-extrabold text-ink sm:text-base">
-              Verifikasi Calon Mentor Baru
+            <span className="block text-sm font-extrabold text-ink">
+              Verifikasi Calon Mentor
             </span>
             <span className="mt-0.5 block text-xs text-ink-muted">
-              Ada pengajuan calon mentor yang menunggu validasi dokumen kredensial.
+              {pendingCount} pengajuan menunggu tinjauan dokumen kredensial.
             </span>
           </span>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-sm transition group-hover:translate-x-1">
-            <ArrowRight className="h-4 w-4" />
-          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-primary transition group-hover:translate-x-1" />
         </button>
 
         <button
           type="button"
           onClick={() => onGoTo("mentors")}
-          className="group relative flex items-center gap-4 rounded-2xl border border-line bg-surface p-5 text-left shadow-soft-card transition hover:border-primary/40 hover:bg-canvas hover:shadow-cloud sm:p-6"
+          className="group relative flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 text-left shadow-soft-card transition hover:border-primary/40 hover:bg-canvas hover:shadow-cloud sm:p-5"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary shadow-2xs">
-            <Users className="h-6 w-6" strokeWidth={2.2} />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success shadow-2xs">
+            <Users className="h-5 w-5" strokeWidth={2.2} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-extrabold text-ink sm:text-base">
-              Kelola Direktori Mentor
+            <span className="block text-sm font-extrabold text-ink">
+              Direktori Mentor Aktif
             </span>
             <span className="mt-0.5 block text-xs text-ink-muted">
-              Pantau daftar mentor yang aktif mengajar dan berbagi ilmu di platform.
+              {activeMentors} mentor terverifikasi siap membimbing mahasiswa.
             </span>
           </span>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-sm transition group-hover:translate-x-1">
-            <ArrowRight className="h-4 w-4" />
+          <ArrowRight className="h-4 w-4 shrink-0 text-primary transition group-hover:translate-x-1" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onGoTo("schedules")}
+          className="group relative flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 text-left shadow-soft-card transition hover:border-primary/40 hover:bg-canvas hover:shadow-cloud sm:p-5"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary shadow-2xs">
+            <CalendarDays className="h-5 w-5" strokeWidth={2.2} />
           </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold text-ink">
+              Jadwal Mentor &amp; Sesi
+            </span>
+            <span className="mt-0.5 block text-xs text-ink-muted">
+              Pantau ketersediaan slot jadwal mentor dan sesi belajar aktif.
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-primary transition group-hover:translate-x-1" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onGoTo("skills")}
+          className="group relative flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 text-left shadow-soft-card transition hover:border-primary/40 hover:bg-canvas hover:shadow-cloud sm:p-5"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary shadow-2xs">
+            <Layers className="h-5 w-5" strokeWidth={2.2} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold text-ink">
+              Pengelolaan Master Skill
+            </span>
+            <span className="mt-0.5 block text-xs text-ink-muted">
+              {totalSkillsCount} keahlian terdaftar dalam katalog Mentora.
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-primary transition group-hover:translate-x-1" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onGoTo("certificates")}
+          className="group relative flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 text-left shadow-soft-card transition hover:border-primary/40 hover:bg-canvas hover:shadow-cloud sm:p-5"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning-accent shadow-2xs">
+            <Award className="h-5 w-5" strokeWidth={2.2} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold text-ink">
+              Pengajuan E-Certificate
+            </span>
+            <span className="mt-0.5 block text-xs text-ink-muted">
+              {pendingCertificatesCount} pengajuan sertifikat menunggu penerbitan.
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-primary transition group-hover:translate-x-1" />
         </button>
       </div>
 

@@ -12,7 +12,11 @@ import { ArrowRight, Check } from "@/components/animated-icons";
 
 export default async function LandingPage() {
   const home = await getSessionHome();
-  if (home) redirect(home);
+  // Admin tetap diisolasi di konsol admin; mahasiswa/mentor yang sudah login tetap bisa membuka Beranda tanpa dipaksa pindah ke Dashboard.
+  if (home === "/admin") redirect("/admin");
+
+  const ctaHref = home || "/auth?tab=daftar";
+  const ctaLabel = home ? "Buka Dashboard" : "Mulai Sekarang";
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas">
@@ -53,10 +57,10 @@ export default async function LandingPage() {
 
                 <div className="flex flex-wrap items-center gap-3 mt-7">
                   <Link
-                    href="/auth?tab=daftar"
+                    href={ctaHref}
                     className="action-primary inline-flex min-h-12 items-center gap-2 rounded-full px-6 py-3 text-sm font-bold transition-colors"
                   >
-                    <span>Mulai Sekarang</span>
+                    <span>{ctaLabel}</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
 
@@ -111,8 +115,8 @@ export default async function LandingPage() {
                   Buat profil, pilih skill yang ingin kamu pelajari, lalu temukan partner belajarmu.
                 </p>
               </div>
-              <Link href="/auth?tab=daftar" className="action-primary inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full px-6 py-3 text-sm font-bold transition-colors">
-                Mulai Sekarang <ArrowRight className="size-4" />
+              <Link href={ctaHref} className="action-primary inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full px-6 py-3 text-sm font-bold transition-colors">
+                {ctaLabel} <ArrowRight className="size-4" />
               </Link>
             </div>
           </div>
