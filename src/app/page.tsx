@@ -18,6 +18,12 @@ interface CurrentUser {
   namaPanggilan?: string;
   email?: string;
   role?: string;
+  universitas?: string;
+  prodi?: string;
+  domisili?: string;
+  statusMentor?: string;
+  totalPoin?: number;
+  fotoProfil?: string;
 }
 
 export default function LandingPage() {
@@ -36,27 +42,30 @@ export default function LandingPage() {
 
     const checkAuth = async () => {
       try {
-        const response = await fetch("/api/auth/me", {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-        });
-
-        const result = response.ok ? await response.json() : null;
-        if (result?.user) {
-          if (isMounted) setCurrentUser(result.user);
-          return;
+        let activeUser: CurrentUser | null = null;
+        try {
+          const response = await fetch("/api/auth/me", {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
+          });
+          const result = response.ok ? await response.json() : null;
+          activeUser = result?.user ?? null;
+        } catch (error) {
+          console.error("Gagal memeriksa sesi pengguna:", error);
         }
-      } catch (error) {
-        console.error("Gagal memeriksa sesi di Beranda:", error);
-      }
 
-      // Sama seperti navbar: gunakan sesi browser sebagai fallback bila API belum mengembalikan user.
-      try {
-        const savedUser = localStorage.getItem("user_session");
-        if (isMounted) setCurrentUser(savedUser ? JSON.parse(savedUser) : null);
-      } catch {
-        if (isMounted) setCurrentUser(null);
+        // Sama seperti navbar: gunakan sesi browser bila API belum mengembalikan user.
+        if (!activeUser) {
+          try {
+            const savedUser = localStorage.getItem("user_session");
+            activeUser = savedUser ? JSON.parse(savedUser) : null;
+          } catch {
+            activeUser = null;
+          }
+        }
+
+        if (isMounted) setCurrentUser(activeUser);
       } finally {
         if (isMounted) setCheckingAuth(false);
       }
@@ -77,6 +86,96 @@ export default function LandingPage() {
 
   const actionHref = currentUser ? "/dashboard" : "/auth?tab=daftar";
   const actionLabel = currentUser ? "Buka Dashboard" : "Mulai Sekarang";
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#FAFAFB]">
+        <Navbar />
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6 lg:px-8">
+          <div className="h-48 animate-pulse rounded-3xl bg-slate-100" />
+          <div className="mt-6 grid gap-5 md:grid-cols-3">
+            {[1, 2, 3].map((item) => <div key={item} className="h-36 animate-pulse rounded-3xl bg-slate-100" />)}
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (currentUser) {
+    const firstName = currentUser.namaPanggilan || currentUser.namaLengkap?.split(" ")[0] || "Teman";
+    const profileDetails = [currentUser.prodi, currentUser.universitas].filter(Boolean).join(" · ");
+
+    return (
+      <div className="min-h-screen flex flex-col bg-[#FAFAFB]">
+        <Navbar />
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-7 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-[#2563EB] to-indigo-700 p-7 text-white shadow-sm sm:p-10">
+            <div className="relative z-10 flex flex-col justify-between gap-7 md:flex-row md:items-center">
+              <div className="max-w-2xl">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-blue-50">
+                  <Sparkles className="h-3.5 w-3.5" /> Beranda Mentora
+                </span>
+                <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">Halo, {firstName} 👋</h1>
+                <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-100 sm:text-base">
+                  Siap belajar sesuatu yang baru? Temukan partner, lanjutkan diskusi, dan kembangkan skill-mu.
+                </p>
+              </div>
+              <Link href="/matching" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#2563EB] shadow-sm transition hover:bg-blue-50">
+                <Users className="h-4 w-4" /> Cari Partner Belajar <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="pointer-events-none absolute -right-10 -top-24 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+          </section>
+
+          <section className="grid gap-5 md:grid-cols-3" aria-label="Akses cepat">
+            <Link href="/matching" className="group rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB]"><Users className="h-5 w-5" /></span>
+              <h2 className="mt-4 font-bold text-slate-900">Temukan Partner</h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-500">Cari teman belajar yang cocok dengan skill dan minatmu.</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#2563EB]">Lihat rekomendasi <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></span>
+            </Link>
+            <Link href="/chat" className="group rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700"><MessageSquare className="h-5 w-5" /></span>
+              <h2 className="mt-4 font-bold text-slate-900">Pesan & Diskusi</h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-500">Lanjutkan obrolan dan rencanakan sesi belajar bersama.</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">Buka pesan <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></span>
+            </Link>
+            <Link href="/dashboard?tab=profile" className="group rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-700"><Award className="h-5 w-5" /></span>
+              <h2 className="mt-4 font-bold text-slate-900">Profil & Poin</h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-500">Kelola profil dan pantau poin yang sudah kamu kumpulkan.</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-amber-700">{currentUser.totalPoin ?? 0} EduPoints · Kelola profil <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></span>
+            </Link>
+          </section>
+
+          <section className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-7">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Ringkasan profil</p>
+                  <h2 className="mt-1 text-lg font-extrabold text-slate-900">{currentUser.namaLengkap || firstName}</h2>
+                  <p className="mt-1 text-sm text-slate-500">{profileDetails || "Tambahkan kampus dan program studi agar partner lebih mudah mengenalmu."}</p>
+                </div>
+                <span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${currentUser.statusMentor === "APPROVED" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-blue-200 bg-blue-50 text-[#2563EB]"}`}>
+                  {currentUser.statusMentor === "APPROVED" ? "Mentor terverifikasi" : "Anggota Mentora"}
+                </span>
+              </div>
+              {currentUser.domisili && <p className="mt-5 flex items-center gap-2 text-sm text-slate-600"><Compass className="h-4 w-4 text-slate-400" />{currentUser.domisili}</p>}
+              <Link href="/dashboard?tab=profile" className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-[#2563EB] hover:underline">Perbarui informasi profil <ArrowRight className="h-4 w-4" /></Link>
+            </div>
+            <div className="rounded-3xl border border-blue-100 bg-blue-50/70 p-6 sm:p-7">
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Mulai dari sini</p>
+              <h2 className="mt-2 text-lg font-extrabold text-slate-900">Belajar lebih seru bersama teman</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">Lengkapi skill dan preferensi belajarmu untuk mendapatkan rekomendasi partner yang lebih sesuai.</p>
+              <Link href="/dashboard?tab=skills" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700"><Sparkles className="h-4 w-4" /> Kelola skill</Link>
+            </div>
+          </section>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFB]">
@@ -134,13 +233,6 @@ export default function LandingPage() {
                 yang fleksibel.
               </p>
 
-              {currentUser && (
-                <p className="mt-4 text-sm font-semibold text-slate-700">
-                  Halo, {currentUser.namaPanggilan || currentUser.namaLengkap || "Pengguna Mentora"}.
-                  Lanjutkan perjalanan belajarmu di Mentora.
-                </p>
-              )}
-
               <div className="flex flex-wrap items-center gap-4 mt-8">
                 <Link
                   href={actionHref}
@@ -188,14 +280,10 @@ export default function LandingPage() {
                         <strong className="text-slate-800">{userLocation.kota}</strong>
                       </span>
                       <Link
-                        href={
-                          currentUser
-                            ? `/dashboard?lat=${userLocation.latitude}&lng=${userLocation.longitude}`
-                            : "/auth?tab=masuk"
-                        }
+                        href="/auth?tab=masuk"
                         className="font-bold text-[#2563EB] hover:underline"
                       >
-                        {currentUser ? "Lihat Partner →" : "Masuk untuk melihat partner →"}
+                        Masuk untuk melihat partner →
                       </Link>
                     </div>
                   )}
@@ -344,12 +432,10 @@ export default function LandingPage() {
           <div className="mt-14 bg-gradient-to-r from-blue-600 via-[#2563EB] to-indigo-600 rounded-3xl p-8 md:p-12 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
             <div>
               <h3 className="text-2xl md:text-3xl font-extrabold">
-                {currentUser ? "Lanjutkan perjalanan belajarmu di Mentora." : "Siap upgrade skill dan teman belajarmu?"}
+                Siap upgrade skill dan teman belajarmu?
               </h3>
               <p className="text-blue-100 text-sm mt-2 max-w-xl">
-                {currentUser
-                  ? "Temukan partner belajar, kembangkan skill, dan lanjutkan aktivitasmu."
-                  : "Bergabunglah dengan ratusan mahasiswa lainnya yang telah berkolaborasi di Mentora."}
+                Bergabunglah dengan ratusan mahasiswa lainnya yang telah berkolaborasi di Mentora.
               </p>
             </div>
             <Link href={actionHref} className="px-8 py-4 rounded-full bg-white text-[#2563EB] font-bold text-sm shadow-md hover:bg-blue-50 transition whitespace-nowrap">

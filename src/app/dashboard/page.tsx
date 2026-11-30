@@ -360,8 +360,9 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "skills") {
-      setActiveTab("skills");
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    if (requestedTab === "skills" || requestedTab === "profile") {
+      setActiveTab(requestedTab);
     }
   }, []);
 
@@ -590,12 +591,6 @@ export default function DashboardPage() {
               </button>
             )}
 
-            <button
-              onClick={() => router.push("/onboarding")}
-              className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
-            >
-              Ulangi Onboarding
-            </button>
           </div>
         </div>
 

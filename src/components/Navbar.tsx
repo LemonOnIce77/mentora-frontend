@@ -99,7 +99,13 @@ export default function Navbar() {
   const photo = profile?.fotoProfil || profile?.foto_profil || null;
   const role = profile?.role || "Pengguna Mentora";
   const isAdmin = profile?.role === "Admin";
-  const visibleNavLinks = isAdmin ? adminNavLinks : navLinks;
+  const visibleNavLinks = isAdmin
+    ? adminNavLinks
+    : profile
+      ? navLinks.map((item) =>
+          item.label === "Beranda" ? { ...item, href: "/dashboard" } : item,
+        )
+      : navLinks;
 
   const isActive = (href: string) => {
     if (href === "/#fitur") return pathname === "/" && activeHash === "#fitur";

@@ -13,24 +13,100 @@ import {
   Info,
   Lightbulb,
   Upload,
-  Plus,
   Loader2,
+  Search,
+  X,
 } from "lucide-react";
+import { SKILL_CATALOG, type SkillPreset } from "@/lib/skill-catalog";
 
-const PRESET_SKILLS = [
-  "UI/UX Design",
-  "Figma",
-  "Programming",
-  "Data Analysis",
-  "Public Speaking",
-  "English",
-  "Marketing",
-  "Design Thinking",
-  "Web Development",
-  "Business Management",
-  "Machine Learning",
-  "Graphic Design",
-];
+type SkillPickerProps = {
+  title: string;
+  description: string;
+  selected: string[];
+  presets: SkillPreset[];
+  onToggle: (skill: string) => void;
+  tone: "blue" | "emerald";
+};
+
+function SkillPicker({ title, description, selected, presets, onToggle, tone }: SkillPickerProps) {
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const results = presets.filter((preset) => {
+    if (!normalizedQuery) return true;
+    return `${preset.namaSkill} ${preset.kategori} ${preset.deskripsi ?? ""}`
+      .toLocaleLowerCase()
+      .includes(normalizedQuery);
+  }).slice(0, normalizedQuery ? 30 : 80);
+  const accent = tone === "blue"
+    ? { selected: "border-blue-500 bg-blue-50 text-[#2563EB]", icon: "text-[#2563EB]" }
+    : { selected: "border-emerald-500 bg-emerald-50 text-emerald-700", icon: "text-emerald-600" };
+
+  return (
+    <section className="bg-white rounded-3xl p-7 border border-slate-200/80 shadow-sm space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+          <p className="text-xs text-slate-400 mt-0.5">{description}</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+          {selected.length} dipilih
+        </span>
+      </div>
+
+      <label className="relative block">
+        <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Cari preset skill, misalnya Python atau desain..."
+          className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100"
+        />
+      </label>
+
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-2" aria-label="Skill yang dipilih">
+          {selected.map((skill) => (
+            <span key={skill} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold ${accent.selected}`}>
+              {skill}
+              <button type="button" onClick={() => onToggle(skill)} aria-label={`Hapus ${skill}`} className="rounded-full p-0.5 hover:bg-black/5">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="max-h-72 overflow-y-auto rounded-2xl border border-slate-100 bg-slate-50/70 p-2">
+        {results.length > 0 ? (
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {results.map((preset) => {
+              const isSelected = selected.some((item) => item.toLocaleLowerCase() === preset.namaSkill.toLocaleLowerCase());
+              return (
+                <button
+                  key={preset.namaSkill}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onToggle(preset.namaSkill)}
+                  className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${isSelected ? accent.selected : "border-transparent bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"}`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold">{preset.namaSkill}</span>
+                    <span className="mt-0.5 block text-[10px] text-slate-400">{preset.kategori}</span>
+                  </span>
+                  {isSelected && <Check className={`h-4 w-4 shrink-0 stroke-[3] ${accent.icon}`} />}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="px-3 py-8 text-center text-xs text-slate-500">Preset skill tidak ditemukan. Coba kata kunci lain.</p>
+        )}
+      </div>
+      <p className="text-[11px] text-slate-400">Pilih dari daftar preset agar skill dapat dicocokkan dengan pengguna lain.</p>
+    </section>
+  );
+}
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -54,10 +130,30 @@ export default function OnboardingPage() {
   // Pengguna memilih sendiri skill yang ingin dipelajari dan yang sudah dikuasai.
   const [skillsToLearn, setSkillsToLearn] = useState<string[]>([]);
   const [skillsPossessed, setSkillsPossessed] = useState<string[]>([]);
+  const [skillCatalog, setSkillCatalog] = useState<SkillPreset[]>(SKILL_CATALOG);
   const [modeSesi, setModeSesi] = useState<"Online" | "Offline" | "Fleksibel">(
     "Fleksibel",
   );
-  const [customSkillInput, setCustomSkillInput] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/skills")
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (!active || !Array.isArray(data?.skills)) return;
+        const presets = data.skills
+          .map((skill: any) => ({
+            namaSkill: String(skill.namaSkill ?? skill.nama_skill ?? "").trim(),
+            kategori: String(skill.kategori ?? "Lainnya"),
+            deskripsi: skill.deskripsi ? String(skill.deskripsi) : undefined,
+          }))
+          .filter((skill: SkillPreset) => skill.namaSkill);
+        if (presets.length) setSkillCatalog(presets);
+      })
+      .catch((error) => console.error("Gagal memuat katalog skill:", error));
+
+    return () => { active = false; };
+  }, []);
 
   // Fetch current user if logged in
 
@@ -179,30 +275,18 @@ export default function OnboardingPage() {
     }
   };
 
-  const toggleLearnSkill = (skill: string) => {
-    setSkillsToLearn((prev) =>
-      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill],
-    );
-  };
-
-  const togglePossessedSkill = (skill: string) => {
-    setSkillsPossessed((prev) =>
-      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill],
-    );
-  };
-
-  const handleAddCustomSkill = () => {
-    if (!customSkillInput.trim()) return;
-    const s = customSkillInput.trim();
-    if (!skillsToLearn.includes(s)) {
-      setSkillsToLearn((prev) => [...prev, s]);
-    }
-    setCustomSkillInput("");
+  const toggleSkill = (setter: React.Dispatch<React.SetStateAction<string[]>>) => (skill: string) => {
+    setter((current) => {
+      const exists = current.some((item) => item.toLocaleLowerCase() === skill.toLocaleLowerCase());
+      return exists
+        ? current.filter((item) => item.toLocaleLowerCase() !== skill.toLocaleLowerCase())
+        : [...current, skill];
+    });
   };
 
   const handleFinalSubmit = async () => {
-    if (skillsToLearn.length === 0) {
-      alert("Pilih minimal 1 skill yang ingin kamu pelajari.");
+    if (skillsToLearn.length === 0 || skillsPossessed.length === 0) {
+      alert("Pilih minimal 1 skill yang ingin dipelajari dan 1 skill yang sudah kamu kuasai.");
       return;
     }
     setLoading(true);
@@ -574,101 +658,23 @@ export default function OnboardingPage() {
                 </p>
               </div>
 
-              {/* Section 1: Skill yang Ingin Dipelajari */}
-              <div className="bg-white rounded-3xl p-7 border border-slate-200/80 shadow-sm space-y-4">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Skill yang Ingin Kamu Pelajari
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Pilih skill yang sedang ingin kamu kuasai saat ini.
-                  </p>
-                </div>
+              <SkillPicker
+                title="Skill yang Ingin Kamu Pelajari"
+                description="Cari dan pilih preset skill yang ingin kamu kuasai. Kamu bisa memilih lebih dari satu."
+                selected={skillsToLearn}
+                presets={skillCatalog}
+                onToggle={toggleSkill(setSkillsToLearn)}
+                tone="blue"
+              />
 
-                <div className="flex flex-wrap gap-2.5">
-                  {PRESET_SKILLS.map((skill) => {
-                    const isSelected = skillsToLearn.includes(skill);
-                    return (
-                      <button
-                        key={skill}
-                        type="button"
-                        onClick={() => toggleLearnSkill(skill)}
-                        className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                          isSelected
-                            ? "bg-blue-50 text-[#2563EB] border-2 border-[#2563EB] shadow-xs"
-                            : "bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300"
-                        }`}
-                      >
-                        {isSelected && (
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                        )}
-                        <span>{skill}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Add Custom Skill */}
-                <div className="flex items-center gap-2 pt-2">
-                  <input
-                    type="text"
-                    value={customSkillInput}
-                    onChange={(e) => setCustomSkillInput(e.target.value)}
-                    placeholder="Tambah skill lain..."
-                    className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs focus:ring-1 focus:ring-[#2563EB] outline-none"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddCustomSkill();
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddCustomSkill}
-                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 transition"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Tambah</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Section 2: Skill yang Sudah Dimiliki */}
-              <div className="bg-white rounded-3xl p-7 border border-slate-200/80 shadow-sm space-y-4">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Skill yang Sudah Kamu Miliki
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Boleh dipilih lebih dari satu. Ini membantu pencocokan skill
-                    dua arah (barter ilmu).
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-2.5">
-                  {PRESET_SKILLS.map((skill) => {
-                    const isSelected = skillsPossessed.includes(skill);
-                    return (
-                      <button
-                        key={skill}
-                        type="button"
-                        onClick={() => togglePossessedSkill(skill)}
-                        className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                          isSelected
-                            ? "bg-emerald-50 text-emerald-700 border-2 border-emerald-500 shadow-xs"
-                            : "bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300"
-                        }`}
-                      >
-                        {isSelected && (
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                        )}
-                        <span>{skill}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <SkillPicker
+                title="Skill yang Sudah Kamu Kuasai"
+                description="Pilih skill yang bisa kamu ajarkan kepada partner belajar."
+                selected={skillsPossessed}
+                presets={skillCatalog}
+                onToggle={toggleSkill(setSkillsPossessed)}
+                tone="emerald"
+              />
 
               {/* Section 3: Mode Sesi yang Disukai */}
               <div className="bg-white rounded-3xl p-7 border border-slate-200/80 shadow-sm space-y-4">

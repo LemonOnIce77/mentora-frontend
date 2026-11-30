@@ -1,30 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { SKILL_CATALOG } from '@/lib/skill-catalog';
 
 export const dynamic = 'force-dynamic';
 
-const DEFAULT_SKILLS = [
-  { id: 1, namaSkill: 'UI/UX Design', kategori: 'Design', deskripsi: 'Mendesain antarmuka dan pengalaman pengguna untuk aplikasi dan web.' },
-  { id: 2, namaSkill: 'Figma', kategori: 'Design', deskripsi: 'Prototyping, wireframing, dan visual design menggunakan Figma.' },
-  { id: 3, namaSkill: 'Web Development', kategori: 'Tech', deskripsi: 'Pengembangan web modern dengan React, Next.js, dan Node.js.' },
-  { id: 4, namaSkill: 'Programming', kategori: 'Tech', deskripsi: 'Dasar algoritma, Python, JavaScript, TypeScript, dan PHP.' },
-  { id: 5, namaSkill: 'Data Analysis', kategori: 'Tech', deskripsi: 'Analisis statistik data, SQL, Pandas, dan visualisasi data.' },
-  { id: 6, namaSkill: 'Public Speaking', kategori: 'Communication', deskripsi: 'Teknik presentasi dan komunikasi percaya diri di depan publik.' },
-  { id: 7, namaSkill: 'English', kategori: 'Language', deskripsi: 'Academic conversation and TOEFL preparation.' },
-  { id: 8, namaSkill: 'Design Thinking', kategori: 'Design', deskripsi: 'Metode inovasi berpusat pada empati pengguna.' },
-];
+const mergeWithPresets = (databaseSkills: any[] = []) => {
+  const byName = new Map<string, { id?: number | string; namaSkill: string; kategori: string; deskripsi?: string }>();
+
+  for (const skill of databaseSkills) {
+    const namaSkill = String(skill.namaSkill ?? skill.nama_skill ?? '').trim();
+    if (!namaSkill) continue;
+    byName.set(namaSkill.toLocaleLowerCase(), {
+      id: skill.id?.toString?.() ?? skill.id,
+      namaSkill,
+      kategori: skill.kategori ?? 'Lainnya',
+      deskripsi: skill.deskripsi ?? undefined,
+    });
+  }
+
+  for (const preset of SKILL_CATALOG) {
+    const key = preset.namaSkill.toLocaleLowerCase();
+    if (!byName.has(key)) byName.set(key, preset);
+  }
+
+  return Array.from(byName.values()).sort((a, b) => a.namaSkill.localeCompare(b.namaSkill, 'id'));
+};
 
 export async function GET() {
   try {
-const skills = await prisma.skills.findMany({
-  orderBy: { nama_skill: 'asc' },
-});
-    if (skills && skills.length > 0) {
-      return NextResponse.json({ skills });
-    }
-    return NextResponse.json({ skills: DEFAULT_SKILLS });
+    const skills = await prisma.skills.findMany({
+      orderBy: { nama_skill: 'asc' },
+    });
+    return NextResponse.json({ skills: mergeWithPresets(skills) });
   } catch (error) {
-    return NextResponse.json({ skills: DEFAULT_SKILLS });
+    return NextResponse.json({ skills: mergeWithPresets() });
   }
 }
 
@@ -33,18 +42,20 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { namaSkill, kategori, deskripsi } = body;
 
-    if (!namaSkill) {
+    if (typeof namaSkill !== 'string' || !namaSkill.trim()) {
       return NextResponse.json({ message: 'Nama skill wajib diisi' }, { status: 400 });
     }
 
+    const normalizedName = namaSkill.trim();
+
     try {
       const skill = await prisma.skills.upsert({
-        where: { nama_skill: namaSkill.trim() },
+        where: { nama_skill: normalizedName },
         update: {},
         create: {
-          nama_skill: namaSkill.trim(),
+          nama_skill: normalizedName,
           kategori: kategori || 'General',
-          deskripsi: deskripsi || `Keahlian ${namaSkill.trim()}`,
+          deskripsi: deskripsi || `Keahlian ${normalizedName}`,
         },
       });
 
@@ -53,7 +64,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         skill: {
           id: Math.floor(Date.now() / 1000),
-          namaSkill: namaSkill.trim(),
+          namaSkill: normalizedName,
           kategori: kategori || 'General',
         },
       }, { status: 201 });

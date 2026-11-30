@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
+import { SKILL_CATALOG } from '@/lib/skill-catalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,6 +88,9 @@ export async function POST(req: NextRequest) {
 
       // Cari skill atau buat skill baru
       const getOrCreateSkill = async (skillName: string) => {
+        const preset = SKILL_CATALOG.find(
+          (item) => item.namaSkill.toLocaleLowerCase() === skillName.toLocaleLowerCase()
+        );
         let skill = await tx.skills.findUnique({
           where: {
             nama_skill: skillName,
@@ -97,8 +101,8 @@ export async function POST(req: NextRequest) {
           skill = await tx.skills.create({
             data: {
               nama_skill: skillName,
-              kategori: 'General',
-              deskripsi: `Keahlian ${skillName}`,
+              kategori: preset?.kategori ?? 'General',
+              deskripsi: preset?.deskripsi ?? `Keahlian ${skillName}`,
             },
           });
         }
