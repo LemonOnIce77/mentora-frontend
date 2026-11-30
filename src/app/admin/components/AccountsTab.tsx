@@ -121,7 +121,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
             disabled={savingId === acc.id}
             onClick={() => void commitEditCoin(acc.id)}
             aria-label={`Simpan EduPoints ${acc.namaLengkap}`}
-            className="grid size-9 shrink-0 place-items-center rounded-lg bg-success text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+            className="grid size-9 shrink-0 place-items-center rounded-lg bg-success text-white transition-colors hover:bg-success-hover disabled:opacity-60"
           >
             <Check aria-hidden="true" className="size-4" />
           </button>
@@ -139,7 +139,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
 
     return (
       <div className="flex items-center gap-2 whitespace-nowrap">
-        <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-bold text-amber-800 tabular-nums">
+        <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-primary/25 bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary tabular-nums">
           {acc.totalPoin} pts
         </span>
         <button
@@ -177,7 +177,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
         </div>
         <div className="p-4">
           <p className="text-xs font-semibold text-ink-muted">Total EduPoints</p>
-          <p className="mt-1 text-xl font-extrabold text-amber-800 tabular-nums">
+          <p className="mt-1 text-xl font-extrabold text-primary tabular-nums">
             {totalCoins}
           </p>
           <p className="mt-0.5 text-xs text-ink-secondary">Akumulasi seluruh akun</p>

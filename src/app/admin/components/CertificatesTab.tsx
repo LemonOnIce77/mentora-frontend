@@ -107,7 +107,7 @@ export default function CertificatesTab({
           <p className="text-xs font-semibold text-ink-muted">
             Menunggu persetujuan
           </p>
-          <p className="mt-1 text-xl font-extrabold text-amber-800 tabular-nums">
+          <p className="mt-1 text-xl font-extrabold text-warning-accent tabular-nums">
             {pendingCount}
           </p>
         </div>
@@ -198,7 +198,7 @@ export default function CertificatesTab({
                     <span
                       className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                         cert.status === "PENDING"
-                          ? "border-warning-soft bg-warning-tint text-amber-800"
+                          ? "border-warning-soft bg-warning-tint text-warning-accent"
                           : cert.status === "APPROVED"
                             ? "border-success/25 bg-success-soft text-success"
                             : "border-danger-soft bg-danger-tint text-danger"
@@ -210,7 +210,7 @@ export default function CertificatesTab({
                           ? "Terbit"
                           : "Ditolak"}
                     </span>
-                    <span className="inline-flex rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-bold text-amber-800 tabular-nums">
+                    <span className="inline-flex whitespace-nowrap rounded-full border border-primary/25 bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary tabular-nums">
                       {cert.pointsRedeemed} EduPoints
                     </span>
                   </div>
@@ -258,7 +258,7 @@ export default function CertificatesTab({
                         type="button"
                         disabled={busyId === cert.id}
                         onClick={() => void handleApprove(cert.id)}
-                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-xs font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-xs font-bold text-white transition-colors hover:bg-success-hover disabled:opacity-60"
                       >
                         <CheckCircle2 aria-hidden="true" className="size-4" />
                         <span>Setujui &amp; terbitkan</span>

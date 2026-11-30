@@ -33,7 +33,7 @@ const STATUS_STYLE: Record<
 > = {
   pending: {
     label: "Menunggu tinjauan",
-    badgeClass: "border-warning-soft bg-warning-tint text-amber-800",
+    badgeClass: "border-warning-soft bg-warning-tint text-warning-accent",
   },
   approved: {
     label: "Disetujui",
@@ -292,7 +292,7 @@ export default function VerificationTab({
                           <button
                             type="button"
                             onClick={() => onApprove(s)}
-                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-xs font-bold text-white transition-colors hover:bg-emerald-800"
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-xs font-bold text-white transition-colors hover:bg-success-hover"
                           >
                             <Check aria-hidden="true" className="size-4" strokeWidth={2.5} />
                             <span>Setujui menjadi mentor</span>

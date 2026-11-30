@@ -168,7 +168,7 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                       {slot.mentorName}
                     </p>
                     {booking ? (
-                      <span className="shrink-0 rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                      <span className="shrink-0 rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-semibold text-warning-accent">
                         Terisi ({booking.menteeName || "Mentee"})
                       </span>
                     ) : (
@@ -234,7 +234,7 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                         </td>
                         <td className="px-5 py-3.5">
                           {booking ? (
-                            <span className="inline-flex rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                            <span className="inline-flex rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-semibold text-warning-accent">
                               Terisi ({booking.menteeName || "Mentee"})
                             </span>
                           ) : (
@@ -298,7 +298,7 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                   <span
                     className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                       ses.status === "PENDING"
-                        ? "border-warning-soft bg-warning-tint text-amber-800"
+                        ? "border-warning-soft bg-warning-tint text-warning-accent"
                         : ses.status === "REJECTED"
                           ? "border-danger-soft bg-danger-tint text-danger"
                           : "border-success/25 bg-success-soft text-success"
@@ -374,7 +374,7 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                         <span
                           className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                             ses.status === "PENDING"
-                              ? "border-warning-soft bg-warning-tint text-amber-800"
+                              ? "border-warning-soft bg-warning-tint text-warning-accent"
                               : ses.status === "REJECTED"
                                 ? "border-danger-soft bg-danger-tint text-danger"
                                 : "border-success/25 bg-success-soft text-success"

@@ -1155,11 +1155,11 @@ export default function DashboardPage() {
               </div>
 
               <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-soft-card sm:p-5 space-y-3.5">
-                <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="space-y-3.5">
                   <div
                     role="search"
                     aria-label="Pencarian mentor"
-                    className="relative w-full lg:max-w-sm"
+                    className="relative w-full md:max-w-md"
                   >
                     <Search
                       aria-hidden="true"
@@ -1188,38 +1188,36 @@ export default function DashboardPage() {
                   </div>
 
                   {skillOptions.length > 0 && (
-                    <div className="-mx-1 overflow-x-auto px-1 pb-1 sm:overflow-visible sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                      <div
-                        role="group"
-                        aria-label="Filter keahlian"
-                        className="inline-flex min-w-max flex-wrap items-center gap-1.5 sm:gap-2"
-                      >
-                        <span className="mr-1 hidden items-center gap-1.5 text-xs font-bold text-ink-muted sm:inline-flex">
-                          <SlidersHorizontal className="size-3.5" />
-                          Keahlian:
-                        </span>
-                        {["", ...skillOptions].map((name) => {
-                          const isActive = selectedSkillFilter === name;
-                          return (
-                            <button
-                              key={name || "all"}
-                              type="button"
-                              aria-pressed={isActive}
-                              onClick={() =>
-                                setSelectedSkillFilter(isActive ? "" : name)
-                              }
-                              className={cn(
-                                "whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors sm:px-3.5 sm:py-1.5 sm:text-xs",
-                                isActive
-                                  ? "border-primary bg-primary-soft text-primary"
-                                  : "border-line bg-surface text-ink-secondary hover:border-slate-300 hover:text-ink",
-                              )}
-                            >
-                              {name || "Semua"}
-                            </button>
-                          );
-                        })}
-                      </div>
+                    <div
+                      role="group"
+                      aria-label="Filter keahlian"
+                      className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+                    >
+                      <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
+                        <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                        <span>Keahlian:</span>
+                      </span>
+                      {["", ...skillOptions].map((name) => {
+                        const isActive = selectedSkillFilter === name;
+                        return (
+                          <button
+                            key={name || "all"}
+                            type="button"
+                            aria-pressed={isActive}
+                            onClick={() =>
+                              setSelectedSkillFilter(isActive ? "" : name)
+                            }
+                            className={cn(
+                              "whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors sm:px-3.5 sm:py-1.5 sm:text-xs",
+                              isActive
+                                ? "border-primary bg-primary-soft text-primary"
+                                : "border-line bg-surface text-ink-secondary hover:border-primary/40 hover:text-ink",
+                            )}
+                          >
+                            {name || "Semua"}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -2322,7 +2320,7 @@ export default function DashboardPage() {
                             type="button"
                             onClick={handleRequestCertificate}
                             disabled={certSubmitting}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-warning-soft bg-warning-tint px-4 text-xs font-bold text-warning-accent transition hover:bg-warning-soft disabled:opacity-60 sm:text-sm"
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-4 text-xs font-bold text-primary transition hover:bg-primary/15 disabled:opacity-60 sm:text-sm"
                           >
                             <Award className="size-4" />
                             <span>

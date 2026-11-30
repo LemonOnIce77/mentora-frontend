@@ -124,7 +124,7 @@ const badgeVariantClasses: Record<BadgeVariant, string> = {
   outline: "border-line bg-canvas text-ink-secondary",
   "primary-light": "border-primary-soft bg-primary-soft text-primary",
   "success-light": "border-success-soft bg-success-soft text-success",
-  "warning-light": "border-warning-soft bg-warning-soft text-ink",
+  "warning-light": "border-warning-soft bg-warning-tint text-warning-accent",
   "destructive-light": "border-danger-soft bg-danger-tint text-danger",
 };
 

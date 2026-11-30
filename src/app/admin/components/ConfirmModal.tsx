@@ -178,7 +178,7 @@ export default function ConfirmModal({
               onClick={() => onConfirm(reason)}
               className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-white transition-colors disabled:opacity-70 ${
                 approve
-                  ? "bg-success hover:bg-emerald-800"
+                  ? "bg-success hover:bg-success-hover"
                   : "bg-danger hover:bg-danger-hover"
               }`}
             >

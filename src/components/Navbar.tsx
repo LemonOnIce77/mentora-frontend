@@ -257,7 +257,7 @@ export default function Navbar() {
                     <p className="text-sm font-bold text-ink max-w-[150px] truncate">
                       {displayName}
                     </p>
-                    <p className="text-[11px] text-success font-semibold">
+                    <p className="text-[11px] text-primary font-semibold">
                       {role}
                     </p>
                   </div>
@@ -402,7 +402,7 @@ export default function Navbar() {
                       <p className="font-bold text-sm text-ink truncate">
                         {displayName}
                       </p>
-                      <p className="text-xs text-success font-semibold">{role}</p>
+                      <p className="text-xs text-primary font-semibold">{role}</p>
                     </div>
                   </div>
                   {isAdmin ? (

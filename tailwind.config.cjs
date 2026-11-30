@@ -15,7 +15,7 @@ module.exports = {
       colors: {
         primary: {
           DEFAULT: googleBlueDeep,
-          hover: googleBlueDeep,
+          hover: "#1557B0",
           accent: "#1a73e8",
           soft: blueSoft,
           tint: canvas,
@@ -32,6 +32,7 @@ module.exports = {
         "cloud-shadow": cloudShadow,
         success: {
           DEFAULT: "#137333",
+          hover: "#0F5C28",
           soft: "#E6F4EA",
           tint: "#F6FBF7",
         },
@@ -43,8 +44,8 @@ module.exports = {
           tint: "#FEF4F3",
         },
         warning: {
-          DEFAULT: "#202124",
-          accent: "#E37400",
+          DEFAULT: "#92400E",
+          accent: "#92400E",
           highlight: "#FBBC04",
           soft: "#FEEFC3",
           tint: "#FFFAEB",

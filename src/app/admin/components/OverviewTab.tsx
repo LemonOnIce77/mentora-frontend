@@ -92,8 +92,8 @@ export default function OverviewTab({
     {
       label: "Menunggu tinjauan",
       count: pendingSubmissions.length,
-      barClass: "bg-amber-700",
-      textClass: "text-amber-800",
+      barClass: "bg-warning-accent",
+      textClass: "text-warning-accent",
     },
     {
       label: "Disetujui menjadi mentor",
@@ -127,7 +127,7 @@ export default function OverviewTab({
               <div className="mt-2 flex items-baseline justify-between gap-2">
                 <span
                   className={`text-2xl font-extrabold tracking-tight tabular-nums ${
-                    item.highlight ? "text-amber-800" : "text-ink"
+                    item.highlight ? "text-warning-accent" : "text-ink"
                   }`}
                 >
                   {item.value}
@@ -236,7 +236,7 @@ export default function OverviewTab({
                       <button
                         type="button"
                         onClick={() => onApprove(sub)}
-                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-success px-3.5 text-xs font-bold text-white transition-colors hover:bg-emerald-800"
+                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-success px-3.5 text-xs font-bold text-white transition-colors hover:bg-success-hover"
                       >
                         <Check aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
                         <span>Setujui</span>

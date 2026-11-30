@@ -156,16 +156,16 @@ export default function DashboardNavigation({
             <div className="flex items-center gap-2">
               <Link
                 href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-700 px-3 py-1.5 text-xs font-bold transition shadow-2xs sm:gap-2 sm:px-4 sm:py-2"
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft hover:bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold transition shadow-2xs sm:gap-2 sm:px-4 sm:py-2"
               >
                 <ShieldCheck
-                  className="size-3.5 shrink-0 text-purple-600 sm:size-4"
+                  className="size-3.5 shrink-0 text-primary sm:size-4"
                   aria-hidden="true"
                 />
                 <span>Buka Portal Admin</span>
               </Link>
               <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink-secondary shadow-2xs sm:gap-2 sm:px-4 sm:py-2">
-                <span>👑 Super Admin</span>
+                <span>Super Admin</span>
               </span>
             </div>
           ) : (
@@ -182,10 +182,10 @@ export default function DashboardNavigation({
 
           {!isAdmin && (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-warning-soft/70 bg-warning-tint px-3 py-1.5 text-xs font-bold text-warning shadow-2xs sm:px-4 sm:py-2"
+              className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-3 py-1.5 text-xs font-bold text-primary shadow-2xs sm:px-4 sm:py-2"
             >
               <Award
-                className="size-3.5 shrink-0 text-warning sm:size-4"
+                className="size-3.5 shrink-0 text-primary sm:size-4"
                 aria-hidden="true"
               />
               <span className="tabular-nums">

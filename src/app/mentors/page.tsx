@@ -148,8 +148,8 @@ export default function MentorsListPage() {
           </div>
         </div>
 
-        <div className="bg-surface rounded-3xl p-5 border border-line shadow-soft-card flex flex-col lg:flex-row gap-4 items-center justify-between">
-          <div className="relative w-full lg:w-96">
+        <div className="bg-surface rounded-3xl p-5 border border-line shadow-soft-card space-y-4">
+          <div className="relative w-full md:max-w-md">
             <Search className="w-4 h-4 text-ink-muted absolute left-4 top-3.5" />
             <input
               type="text"
@@ -160,7 +160,7 @@ export default function MentorsListPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto w-full lg:w-auto pb-1 lg:pb-0">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-ink-muted whitespace-nowrap">Keahlian:</span>
             <button
               onClick={() => setSelectedSkill('')}

@@ -137,7 +137,7 @@ export default function MentorsTab({ mentors }: Props) {
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-bold text-amber-800 tabular-nums">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-primary/25 bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary tabular-nums">
                 {m.eduPoints} pts
               </span>
             </div>
@@ -244,7 +244,7 @@ export default function MentorsTab({ mentors }: Props) {
                     </div>
                   </td>
                   <td className="px-5 py-3.5">
-                    <span className="inline-flex rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-bold text-amber-800 tabular-nums">
+                    <span className="inline-flex whitespace-nowrap rounded-full border border-primary/25 bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary tabular-nums">
                       {m.eduPoints} pts
                     </span>
                   </td>
