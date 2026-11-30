@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import SkillFilterSelect from '@/components/SkillFilterSelect';
 import { Award, BookOpen, Loader2 } from 'lucide-react';
 import {
   Search,
@@ -148,40 +149,24 @@ export default function MentorsListPage() {
           </div>
         </div>
 
-        <div className="bg-surface rounded-3xl p-5 border border-line shadow-soft-card space-y-4">
-          <div className="relative w-full md:max-w-md">
+        <div className="bg-surface rounded-3xl p-5 border border-line shadow-soft-card flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="relative w-full md:flex-1 md:max-w-lg">
             <Search className="w-4 h-4 text-ink-muted absolute left-4 top-3.5" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama mentor, kampus, prodi, atau kota..."
-              className="w-full pl-11 pr-4 py-2.5 rounded-2xl border border-line text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-accent/20 focus:border-primary"
+              className="w-full pl-11 pr-4 py-2.5 rounded-full border border-line bg-canvas text-sm text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-primary-accent/20 focus:border-primary"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-ink-muted whitespace-nowrap">Keahlian:</span>
-            <button
-              onClick={() => setSelectedSkill('')}
-              aria-pressed={selectedSkill === ''}
-              className="filter-chip"
-            >
-              Semua
-            </button>
-            {availableSkills.map((skillName) => (
-              <button
-                key={skillName}
-                onClick={() =>
-                  setSelectedSkill(selectedSkill === skillName ? '' : skillName)
-                }
-                aria-pressed={selectedSkill === skillName}
-                className="filter-chip"
-              >
-                {skillName}
-              </button>
-            ))}
-          </div>
+          <SkillFilterSelect
+            id="mentors-skill-filter"
+            skills={availableSkills}
+            value={selectedSkill}
+            onChange={setSelectedSkill}
+          />
         </div>
 
         {filteredMentors.length > 0 ? (

@@ -42,6 +42,7 @@ import MentorSkillSelector, {
   DEFAULT_REGISTERED_SKILLS,
 } from "@/components/MentorSkillSelector";
 import ShopeeLocationModal from "@/components/ShopeeLocationModal";
+import SkillFilterSelect from "@/components/SkillFilterSelect";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import BookingModal, { BookingMentor } from "@/components/BookingModal";
@@ -1155,11 +1156,11 @@ export default function DashboardPage() {
               </div>
 
               <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-soft-card sm:p-5 space-y-3.5">
-                <div className="space-y-3.5">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                   <div
                     role="search"
                     aria-label="Pencarian mentor"
-                    className="relative w-full md:max-w-md"
+                    className="relative w-full md:flex-1 md:max-w-lg"
                   >
                     <Search
                       aria-hidden="true"
@@ -1188,37 +1189,12 @@ export default function DashboardPage() {
                   </div>
 
                   {skillOptions.length > 0 && (
-                    <div
-                      role="group"
-                      aria-label="Filter keahlian"
-                      className="flex flex-wrap items-center gap-1.5 sm:gap-2"
-                    >
-                      <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">
-                        <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                        <span>Keahlian:</span>
-                      </span>
-                      {["", ...skillOptions].map((name) => {
-                        const isActive = selectedSkillFilter === name;
-                        return (
-                          <button
-                            key={name || "all"}
-                            type="button"
-                            aria-pressed={isActive}
-                            onClick={() =>
-                              setSelectedSkillFilter(isActive ? "" : name)
-                            }
-                            className={cn(
-                              "whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors sm:px-3.5 sm:py-1.5 sm:text-xs",
-                              isActive
-                                ? "border-primary bg-primary-soft text-primary"
-                                : "border-line bg-surface text-ink-secondary hover:border-primary/40 hover:text-ink",
-                            )}
-                          >
-                            {name || "Semua"}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <SkillFilterSelect
+                      id="dashboard-skill-filter"
+                      skills={skillOptions}
+                      value={selectedSkillFilter}
+                      onChange={setSelectedSkillFilter}
+                    />
                   )}
                 </div>
 
