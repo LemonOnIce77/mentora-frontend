@@ -12,11 +12,11 @@ import { ArrowRight, Check } from "@/components/animated-icons";
 
 export default async function LandingPage() {
   const home = await getSessionHome();
-  // Admin tetap diisolasi di konsol admin; mahasiswa/mentor yang sudah login tetap bisa membuka Beranda tanpa dipaksa pindah ke Dashboard.
-  if (home === "/admin") redirect("/admin");
+  // Pengguna yang sudah login langsung diarahkan ke tampilan workspace masing-masing (Dashboard / Onboarding / Admin)
+  if (home) redirect(home);
 
-  const ctaHref = home || "/auth?tab=daftar";
-  const ctaLabel = home ? "Buka Dashboard" : "Mulai Sekarang";
+  const ctaHref = "/auth?tab=daftar";
+  const ctaLabel = "Mulai Sekarang";
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas">

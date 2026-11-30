@@ -5,8 +5,21 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  ChevronDown, LayoutDashboard, UserRound, Menu, X, LogIn, LogOut, UserPlus, MessageSquare, Calendar, ShieldCheck,
+  ChevronDown,
+  LayoutDashboard,
+  UserRound,
+  Menu,
+  X,
+  LogIn,
+  LogOut,
+  UserPlus,
+  MessageSquare,
+  ShieldCheck,
+  Users,
+  Layers,
 } from "lucide-react";
+import { useSession } from "@/components/SessionProvider";
+import { accountHome } from "@/lib/account-home";
 
 const guestNavLinks = [
   { label: "Beranda", href: "/" },
@@ -16,15 +29,25 @@ const guestNavLinks = [
 ];
 
 const studentNavLinks = [
-  { label: "Beranda", href: "/" },
   { label: "Dashboard", href: "/dashboard" },
-  { label: "Tentang", href: "/tentang" },
-  { label: "Testimoni", href: "/testimoni" },
-  { label: "FAQ", href: "/faq" },
+  { label: "Cari Partner", href: "/matching" },
+  { label: "Keahlian", href: "/skills" },
+  { label: "Pesan & Diskusi", href: "/chat" },
 ];
 
 const adminNavLinks = [
   { label: "Dashboard Admin", href: "/admin" },
+];
+
+const WORKSPACE_PREFIXES = [
+  "/dashboard",
+  "/matching",
+  "/skills",
+  "/chat",
+  "/profile",
+  "/mentor",
+  "/onboarding",
+  "/admin",
 ];
 
 interface CurrentUser {
@@ -35,19 +58,19 @@ interface CurrentUser {
   fotoProfil?: string | null;
   foto_profil?: string | null;
   role?: string;
+  onboardingCompleted?: boolean;
 }
 
 export default function Navbar() {
   const pathname = usePathname();
+  const { profile: sessionProfile, authLoading: sessionLoading } = useSession();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [activeHash, setActiveHash] = useState("");
-  const [profile, setProfile] = useState<CurrentUser | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [localProfile, setLocalProfile] = useState<CurrentUser | null>(null);
+  const [localLoading, setLocalLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
 
-  // Navbar, Beranda, dan Tentang memakai satu endpoint autentikasi.
   const loadProfile = useCallback(async () => {
     try {
       const response = await fetch("/api/auth/me", {
@@ -57,19 +80,19 @@ export default function Navbar() {
       });
 
       if (!response.ok) {
-        setProfile(null);
+        setLocalProfile(null);
         setImageError(false);
         return;
       }
 
       const result = await response.json();
-      setProfile(result?.user ?? null);
+      setLocalProfile(result?.user ?? null);
       setImageError(false);
     } catch (error) {
       console.error("Gagal memeriksa sesi pengguna:", error);
-      setProfile(null);
+      setLocalProfile(null);
     } finally {
-      setAuthLoading(false);
+      setLocalLoading(false);
     }
   }, []);
 
@@ -88,28 +111,37 @@ export default function Navbar() {
     };
   }, [loadProfile, pathname]);
 
-  useEffect(() => {
-    const syncHash = () => setActiveHash(window.location.hash);
-    syncHash();
-    window.addEventListener("hashchange", syncHash);
-    window.addEventListener("popstate", syncHash);
-    return () => {
-      window.removeEventListener("hashchange", syncHash);
-      window.removeEventListener("popstate", syncHash);
-    };
-  }, [pathname]);
+  const profile: CurrentUser | null = localProfile ?? sessionProfile;
+  const authLoading = localLoading && sessionLoading && !profile;
+  const isWorkspaceRoute = WORKSPACE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
+  );
 
   const displayName =
     profile?.namaLengkap || profile?.namaPanggilan || "Pengguna Mentora";
   const initial = displayName.trim().charAt(0).toUpperCase() || "U";
   const photo = profile?.fotoProfil || profile?.foto_profil || null;
   const role = profile?.role || "Pengguna Mentora";
-  const isAdmin = profile?.role === "Admin";
+  const isAdmin = (profile?.role || "").toLowerCase() === "admin";
+
+  // Setelah login, menu halaman awal (Beranda, Tentang, Testimoni, FAQ) TIDAK ditampilkan lagi.
+  // Pengguna melihat navigasi workspace khusus setelah login.
   const visibleNavLinks = isAdmin
     ? adminNavLinks
     : profile
       ? studentNavLinks
-      : guestNavLinks;
+      : authLoading && isWorkspaceRoute
+        ? studentNavLinks
+        : guestNavLinks;
+
+  const brandHref = profile
+    ? accountHome({
+        role: profile.role || "Mentee",
+        onboardingCompleted: profile.onboardingCompleted !== false,
+      })
+    : isWorkspaceRoute
+      ? "/dashboard"
+      : "/";
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -137,7 +169,7 @@ export default function Navbar() {
 
       if (!response.ok) throw new Error("Logout gagal.");
 
-      setProfile(null);
+      setLocalProfile(null);
       setImageError(false);
       closeMenus();
       window.dispatchEvent(new Event("auth-changed"));
@@ -150,7 +182,9 @@ export default function Navbar() {
   };
 
   const Avatar = ({ size = "w-9 h-9" }: { size?: string }) => (
-    <div className={`${size} rounded-full overflow-hidden bg-blue-100 text-[#2563EB] flex items-center justify-center font-bold shrink-0`}>
+    <div
+      className={`${size} rounded-full overflow-hidden bg-primary-soft text-primary flex items-center justify-center font-bold shrink-0`}
+    >
       {photo && !imageError ? (
         <img
           src={photo}
@@ -159,21 +193,33 @@ export default function Navbar() {
           onError={() => setImageError(true)}
         />
       ) : (
-        <span className="text-lg">{initial}</span>
+        <span className="text-base">{initial}</span>
       )}
     </div>
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white border-b border-slate-200 shadow-sm">
+    <header className="sticky top-0 z-50 w-full bg-surface border-b border-line shadow-2xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="h-20 flex items-center justify-between gap-4">
-          <Link href="/" onClick={() => handleNavigation("/")} className="flex items-center gap-2.5 shrink-0">
-            <Image src="/Mentora.svg" alt="Mentora Logo" width={40} height={40} className="object-contain" />
-            <span className="text-2xl font-extrabold text-slate-950 tracking-tight">Mentora</span>
+        <div className="h-16 sm:h-20 flex items-center justify-between gap-4">
+          <Link
+            href={brandHref}
+            onClick={() => handleNavigation(brandHref)}
+            className="flex items-center gap-2.5 shrink-0"
+          >
+            <Image
+              src="/Mentora.svg"
+              alt="Mentora Logo"
+              width={38}
+              height={38}
+              className="object-contain"
+            />
+            <span className="text-xl sm:text-2xl font-extrabold text-ink tracking-tight">
+              Mentora
+            </span>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-8">
+          <nav className="hidden lg:flex items-center gap-7">
             {visibleNavLinks.map((item) => {
               const active = isActive(item.href);
               return (
@@ -182,7 +228,11 @@ export default function Navbar() {
                   href={item.href}
                   onClick={() => handleNavigation(item.href)}
                   aria-current={active ? "page" : undefined}
-                  className={`text-sm font-bold transition-colors duration-200 ${active ? "text-[#2563EB]" : "text-slate-900 hover:text-[#2563EB]"}`}
+                  className={`text-sm font-bold transition-colors duration-200 ${
+                    active
+                      ? "text-primary"
+                      : "text-ink-secondary hover:text-primary"
+                  }`}
                 >
                   {item.label}
                 </Link>
@@ -193,120 +243,225 @@ export default function Navbar() {
           {/* Area akun: akun hanya muncul jika API mengembalikan user. */}
           <div className="hidden lg:flex items-center">
             {authLoading ? (
-              <div className="h-12 w-48 rounded-full bg-slate-100 animate-pulse" />
+              <div className="h-11 w-44 rounded-full bg-canvas animate-pulse" />
             ) : profile ? (
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setAccountOpen((value) => !value)}
                   aria-expanded={accountOpen}
-                  className="flex items-center gap-3 px-4 py-2 rounded-full border border-slate-200 bg-white shadow-sm hover:bg-slate-50 transition"
+                  className="flex items-center gap-3 px-3.5 py-1.5 rounded-full border border-line bg-surface shadow-2xs hover:bg-canvas transition"
                 >
                   <Avatar />
                   <div className="text-left min-w-0">
-                    <p className="text-sm font-bold text-slate-900 max-w-[150px] truncate">{displayName}</p>
-                    <p className="text-[11px] text-emerald-600 font-semibold">{role}</p>
+                    <p className="text-sm font-bold text-ink max-w-[150px] truncate">
+                      {displayName}
+                    </p>
+                    <p className="text-[11px] text-success font-semibold">
+                      {role}
+                    </p>
                   </div>
-                  <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${accountOpen ? "rotate-180" : ""}`} />
+                  <ChevronDown
+                    className={`w-4 h-4 text-ink-muted transition-transform ${
+                      accountOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
 
                 {accountOpen && (
-                  <div className="absolute right-0 top-full mt-3 w-60 bg-white rounded-2xl border border-slate-200 shadow-xl p-2">
-                    <div className="px-3 py-3 border-b border-slate-100 mb-2 flex items-center gap-3">
+                  <div className="absolute right-0 top-full mt-3 w-60 bg-surface rounded-2xl border border-line shadow-xl p-2">
+                    <div className="px-3 py-3 border-b border-line mb-2 flex items-center gap-3">
                       <Avatar size="w-11 h-11" />
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-slate-900 truncate">{displayName}</p>
-                        <p className="text-xs text-slate-500 truncate">{profile.email || ""}</p>
+                        <p className="font-bold text-sm text-ink truncate">
+                          {displayName}
+                        </p>
+                        <p className="text-xs text-ink-muted truncate">
+                          {profile.email || ""}
+                        </p>
                       </div>
                     </div>
                     {isAdmin ? (
-                      <Link href="/admin" onClick={closeMenus} className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-bold text-primary hover:bg-primary-soft">
+                      <Link
+                        href="/admin"
+                        onClick={closeMenus}
+                        className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-primary hover:bg-primary-soft"
+                      >
                         <ShieldCheck className="w-4 h-4 text-primary" /> Dashboard Admin
                       </Link>
                     ) : (
                       <>
-                        <Link href="/profile" onClick={closeMenus} className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-700 hover:bg-blue-50 hover:text-[#2563EB]">
+                        <Link
+                          href="/profile"
+                          onClick={closeMenus}
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
+                        >
                           <UserRound className="w-4 h-4" /> Profil Saya
                         </Link>
-                        <Link href="/dashboard" onClick={closeMenus} className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-700 hover:bg-blue-50 hover:text-[#2563EB]">
+                        <Link
+                          href="/dashboard"
+                          onClick={closeMenus}
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
+                        >
                           <LayoutDashboard className="w-4 h-4" /> Dashboard
                         </Link>
-                        <Link href="/chat" onClick={closeMenus} className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-700 hover:bg-blue-50 hover:text-[#2563EB]">
+                        <Link
+                          href="/matching"
+                          onClick={closeMenus}
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
+                        >
+                          <Users className="w-4 h-4" /> Cari Partner
+                        </Link>
+                        <Link
+                          href="/skills"
+                          onClick={closeMenus}
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
+                        >
+                          <Layers className="w-4 h-4" /> Keahlian Saya
+                        </Link>
+                        <Link
+                          href="/chat"
+                          onClick={closeMenus}
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
+                        >
                           <MessageSquare className="w-4 h-4" /> Pesan &amp; Diskusi
                         </Link>
                       </>
                     )}
-                    <button type="button" onClick={handleLogout} disabled={logoutLoading} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-red-600 hover:bg-red-50 disabled:opacity-60">
-                      <LogOut className="w-4 h-4" /> {logoutLoading ? "Keluar..." : "Keluar"}
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      disabled={logoutLoading}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-danger hover:bg-danger-tint disabled:opacity-60"
+                    >
+                      <LogOut className="w-4 h-4" />{" "}
+                      {logoutLoading ? "Keluar..." : "Keluar"}
                     </button>
                   </div>
                 )}
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <Link href="/auth?tab=masuk" className="px-4 py-2 rounded-full text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">Masuk</Link>
-                <Link href="/auth?tab=daftar" className="px-5 py-2.5 rounded-full bg-[#2563EB] text-white text-sm font-bold hover:bg-blue-700 transition">Daftar</Link>
+                <Link
+                  href="/auth?tab=masuk"
+                  className="px-4 py-2 rounded-full text-sm font-semibold text-ink-secondary hover:bg-canvas transition"
+                >
+                  Masuk
+                </Link>
+                <Link
+                  href="/auth?tab=daftar"
+                  className="action-primary px-5 py-2.5 rounded-full text-sm font-bold transition"
+                >
+                  Daftar
+                </Link>
               </div>
             )}
           </div>
 
-          <button type="button" onClick={() => setMobileOpen((value) => !value)} className="lg:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100" aria-label="Buka menu navigasi" aria-expanded={mobileOpen}>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((value) => !value)}
+            className="lg:hidden p-2 rounded-xl text-ink-secondary hover:bg-canvas"
+            aria-label="Buka menu navigasi"
+            aria-expanded={mobileOpen}
+          >
             {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
 
         {mobileOpen && (
-          <div className="lg:hidden border-t border-slate-100 py-4">
+          <div className="lg:hidden border-t border-line py-4">
             <nav className="flex flex-col gap-1">
               {visibleNavLinks.map((item) => {
                 const active = isActive(item.href);
                 return (
-                  <Link key={item.href} href={item.href} onClick={() => handleNavigation(item.href)} className={`px-4 py-3 rounded-xl text-sm font-semibold ${active ? "bg-blue-50 text-[#2563EB]" : "text-slate-700 hover:bg-slate-50"}`}>
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => handleNavigation(item.href)}
+                    className={`px-4 py-3 rounded-xl text-sm font-semibold ${
+                      active
+                        ? "bg-primary-tint text-primary"
+                        : "text-ink-secondary hover:bg-canvas"
+                    }`}
+                  >
                     {item.label}
                   </Link>
                 );
               })}
             </nav>
 
-            <div className="mt-3 pt-3 border-t border-slate-100">
+            <div className="mt-3 pt-3 border-t border-line">
               {authLoading ? (
-                <div className="mx-4 h-12 rounded-xl bg-slate-100 animate-pulse" />
+                <div className="mx-4 h-12 rounded-xl bg-canvas animate-pulse" />
               ) : profile ? (
                 <>
-                  <div className="flex items-center gap-3 px-4 py-3 mb-2 bg-slate-50 rounded-xl">
+                  <div className="flex items-center gap-3 px-4 py-3 mb-2 bg-canvas rounded-xl">
                     <Avatar size="w-11 h-11" />
                     <div className="min-w-0">
-                      <p className="font-bold text-sm text-slate-900 truncate">{displayName}</p>
-                      <p className="text-xs text-emerald-600">{role}</p>
+                      <p className="font-bold text-sm text-ink truncate">
+                        {displayName}
+                      </p>
+                      <p className="text-xs text-success font-semibold">{role}</p>
                     </div>
                   </div>
                   {isAdmin ? (
-                    <Link href="/admin" onClick={closeMenus} className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-primary hover:bg-primary-soft">
+                    <Link
+                      href="/admin"
+                      onClick={closeMenus}
+                      className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-primary hover:bg-primary-soft"
+                    >
                       <ShieldCheck className="w-5 h-5 text-primary" /> Dashboard Admin
                     </Link>
                   ) : (
                     <>
-                      <Link href="/profile" onClick={closeMenus} className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                      <Link
+                        href="/profile"
+                        onClick={closeMenus}
+                        className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-ink-secondary hover:bg-canvas"
+                      >
                         <UserRound className="w-5 h-5" /> Profil Saya
                       </Link>
-                      <Link href="/dashboard" onClick={closeMenus} className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-[#2563EB] hover:bg-blue-50">
+                      <Link
+                        href="/dashboard"
+                        onClick={closeMenus}
+                        className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-primary hover:bg-primary-tint"
+                      >
                         <LayoutDashboard className="w-5 h-5" /> Dashboard
                       </Link>
-                      <Link href="/chat" onClick={closeMenus} className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                      <Link
+                        href="/chat"
+                        onClick={closeMenus}
+                        className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-ink-secondary hover:bg-canvas"
+                      >
                         <MessageSquare className="w-5 h-5" /> Pesan &amp; Diskusi
                       </Link>
                     </>
                   )}
-                  <button type="button" onClick={handleLogout} disabled={logoutLoading} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60">
-                    <LogOut className="w-5 h-5" /> {logoutLoading ? "Keluar..." : "Keluar"}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={logoutLoading}
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-danger hover:bg-danger-tint disabled:opacity-60"
+                  >
+                    <LogOut className="w-5 h-5" />{" "}
+                    {logoutLoading ? "Keluar..." : "Keluar"}
                   </button>
                 </>
               ) : (
                 <>
-                  <Link href="/auth?tab=masuk" onClick={closeMenus} className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                  <Link
+                    href="/auth?tab=masuk"
+                    onClick={closeMenus}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-ink-secondary hover:bg-canvas"
+                  >
                     <LogIn className="w-5 h-5" /> Masuk
                   </Link>
-                  <Link href="/auth?tab=daftar" onClick={closeMenus} className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-[#2563EB] hover:bg-blue-50">
+                  <Link
+                    href="/auth?tab=daftar"
+                    onClick={closeMenus}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-primary hover:bg-primary-tint"
+                  >
                     <UserPlus className="w-5 h-5" /> Daftar Akun
                   </Link>
                 </>

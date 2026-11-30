@@ -64,7 +64,7 @@ export interface VaultMentorApplication {
   };
 }
 
-const MAX_VAULT_ENTRIES = 5;
+const MAX_VAULT_ENTRIES = 4;
 
 export function sanitizePhotoForCookie(photo?: string | null): string {
   if (!photo) return "";
@@ -318,15 +318,33 @@ export function saveVaultProfileToResponse(
 
   vault[email] = record;
 
-  // Jaga ukuran cookie tetap ringkas (maks 5 akun terbaru)
-  const entries = Object.entries(vault)
+  // Jaga ukuran cookie tetap aman di bawah batas 4KB browser (maks 4 akun terbaru & batas 3400 byte)
+  let entries = Object.entries(vault)
     .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
     .slice(0, MAX_VAULT_ENTRIES);
 
-  const trimmedVault = Object.fromEntries(entries);
-  const encoded = Buffer.from(JSON.stringify(trimmedVault), "utf-8").toString(
-    "base64url",
-  );
+  let encoded = Buffer.from(
+    JSON.stringify(Object.fromEntries(entries)),
+    "utf-8",
+  ).toString("base64url");
+
+  while (encoded.length > 3400 && entries.length > 1) {
+    entries = entries.slice(0, entries.length - 1);
+    encoded = Buffer.from(
+      JSON.stringify(Object.fromEntries(entries)),
+      "utf-8",
+    ).toString("base64url");
+  }
+
+  if (encoded.length > 3400 && entries.length === 1) {
+    const [onlyKey, onlyVal] = entries[0];
+    encoded = Buffer.from(
+      JSON.stringify({
+        [onlyKey]: { ...onlyVal, bio: "", fotoProfil: "" },
+      }),
+      "utf-8",
+    ).toString("base64url");
+  }
 
   try {
     response.cookies.set(PROFILE_VAULT_COOKIE, encoded, {
