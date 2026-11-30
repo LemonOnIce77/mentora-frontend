@@ -89,13 +89,14 @@ export default function AdminPage() {
   const fetchAdminData = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      const [appRes, mentorRes, usersRes, skillsRes, certsRes, schedRes] = await Promise.all([
+      const [appRes, mentorRes, usersRes, skillsRes, certsRes, schedRes, sessionsRes] = await Promise.all([
         fetch('/api/admin/applications', { cache: 'no-store' }).catch(() => null),
         fetch('/api/mentor/list', { cache: 'no-store' }).catch(() => null),
         fetch('/api/admin/users', { cache: 'no-store' }).catch(() => null),
         fetch('/api/admin/skills', { cache: 'no-store' }).catch(() => null),
         fetch('/api/admin/certificates', { cache: 'no-store' }).catch(() => null),
         fetch('/api/schedules', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/sessions', { cache: 'no-store' }).catch(() => null),
       ]);
 
       // 1. Pengajuan Mentor
@@ -206,7 +207,16 @@ export default function AdminPage() {
       // 6. Jadwal Mentor (gabungan API + localStorage + default)
       const localSlots = loadStoredAvailabilitySlots();
       const localBookings = loadStoredBookedSessions();
-      setBookedSessions(localBookings);
+      let serverBookings: BookedSessionRecord[] = [];
+      if (sessionsRes && sessionsRes.ok) {
+        const sData = await sessionsRes.json();
+        serverBookings = Array.isArray(sData.sessions) ? sData.sessions : [];
+      }
+      const bookingMap = new Map<string, BookedSessionRecord>();
+      [...localBookings, ...serverBookings].forEach((b) => {
+        if (b?.id) bookingMap.set(b.id, b);
+      });
+      setBookedSessions(Array.from(bookingMap.values()));
 
       let serverSlots: AvailabilitySlot[] = [];
       if (schedRes && schedRes.ok) {
@@ -288,7 +298,7 @@ export default function AdminPage() {
     setActionLoading(true);
 
     try {
-      if (submission.realId && submission.realId < 1000) {
+      if (submission.realId) {
         await fetch(`/api/admin/applications/${submission.realId}/review`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

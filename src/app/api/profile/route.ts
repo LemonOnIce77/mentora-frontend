@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
+import {
+  saveVaultProfileToResponse,
+  setSessionCookie,
+} from '@/lib/profile-vault';
+import { upsertRuntimeUser } from '@/lib/runtime-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +44,7 @@ function formatProfile(user: any) {
     modeSesi: user.mode_sesi ?? 'Fleksibel',
     latitude: user.latitude ?? null,
     longitude: user.longitude ?? null,
-    onboardingCompleted: user.onboarding_completed ?? true,
+    onboardingCompleted: Boolean(user.onboarding_completed),
   };
 }
 
@@ -66,32 +71,38 @@ export async function GET(req: NextRequest) {
     }
 
     if (!user) {
-      return NextResponse.json({
-        success: true,
-        profile: {
-          id: authUser.id.toString(),
-          namaLengkap: authUser.namaLengkap ?? '',
-          namaPanggilan: authUser.namaPanggilan ?? '',
-          email: authUser.email ?? '',
-          universitas: authUser.universitas ?? '',
-          prodi: authUser.prodi ?? '',
-          semester: authUser.semester ?? '',
-          domisili: authUser.domisili ?? '',
-          tglLahir: '',
-          bio: authUser.bio ?? '',
-          fotoProfil: authUser.fotoProfil ?? '',
-          modeSesi: authUser.modeSesi ?? 'Online',
-          latitude: (authUser as any).latitude ?? null,
-          longitude: (authUser as any).longitude ?? null,
-          onboardingCompleted: true,
+      return NextResponse.json(
+        {
+          success: true,
+          profile: {
+            id: authUser.id.toString(),
+            namaLengkap: authUser.namaLengkap ?? '',
+            namaPanggilan: authUser.namaPanggilan ?? '',
+            email: authUser.email ?? '',
+            universitas: authUser.universitas ?? '',
+            prodi: authUser.prodi ?? '',
+            semester: authUser.semester ?? '',
+            domisili: authUser.domisili ?? '',
+            tglLahir: (authUser as any).tglLahir ?? '',
+            bio: authUser.bio ?? '',
+            fotoProfil: authUser.fotoProfil ?? '',
+            modeSesi: authUser.modeSesi ?? 'Fleksibel',
+            latitude: (authUser as any).latitude ?? null,
+            longitude: (authUser as any).longitude ?? null,
+            onboardingCompleted: Boolean(authUser.onboardingCompleted),
+          },
         },
-      });
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
-    return NextResponse.json({
-      success: true,
-      profile: formatProfile(user),
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        profile: formatProfile(user),
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (error) {
     console.error('GET PROFILE ERROR:', error);
 
@@ -184,16 +195,24 @@ export async function PUT(req: NextRequest) {
       prodi: (data.prodi as string) ?? authUser.prodi ?? '',
       semester: (data.semester as string) ?? authUser.semester ?? '',
       domisili: (data.domisili as string) ?? authUser.domisili ?? '',
-      tglLahir: (data.tgl_lahir as string) ?? '',
+      tglLahir: (data.tgl_lahir as string) ?? (authUser as any).tglLahir ?? '',
       bio: (data.bio as string) ?? authUser.bio ?? '',
       fotoProfil: (data.foto_profil as string) ?? authUser.fotoProfil ?? '',
       modeSesi: (data.mode_sesi as string) ?? authUser.modeSesi ?? 'Fleksibel',
-      latitude: data.latitude ?? null,
-      longitude: data.longitude ?? null,
-      onboardingCompleted: true,
+      latitude:
+        data.latitude !== undefined
+          ? (data.latitude as number | null)
+          : ((authUser as any).latitude ?? null),
+      longitude:
+        data.longitude !== undefined
+          ? (data.longitude as number | null)
+          : ((authUser as any).longitude ?? null),
+      onboardingCompleted:
+        data.onboarding_completed !== undefined
+          ? Boolean(data.onboarding_completed)
+          : Boolean(authUser.onboardingCompleted),
     };
 
-    // Coba update ke database bila tersambung
     try {
       const dbUser = await prisma.users.update({
         where: { id: BigInt(authUser.id) },
@@ -202,39 +221,33 @@ export async function PUT(req: NextRequest) {
       });
       updatedProfile = formatProfile(dbUser);
     } catch (dbErr) {
-      console.warn("Database tidak dapat diakses saat update profil, memperbarui cookie sesi:", dbErr);
+      console.warn('Database tidak dapat diakses saat update profil, memperbarui runtime & vault:', dbErr);
     }
 
-    // Perbarui session cookie agar sinkron
+    const currentSession = {
+      ...authUser,
+      ...updatedProfile,
+      id: Number(authUser.id),
+      skills: Array.isArray(authUser.skills) ? authUser.skills : [],
+    };
+
+    if (currentSession.email) {
+      upsertRuntimeUser({
+        ...currentSession,
+        isLoggedIn: true,
+        lastActiveAt: Date.now(),
+      });
+    }
+
     const response = NextResponse.json({
       success: true,
       message: 'Profil berhasil diperbarui.',
       profile: updatedProfile,
     });
 
-    const currentSession = {
-      ...authUser,
-      ...updatedProfile,
-      id: Number(authUser.id),
-      fotoProfil:
-        updatedProfile.fotoProfil && updatedProfile.fotoProfil.startsWith('data:')
-          ? (authUser.fotoProfil || '')
-          : updatedProfile.fotoProfil,
-    };
-
-    try {
-      response.cookies.set(
-        'mentora_session',
-        encodeURIComponent(JSON.stringify(currentSession)),
-        {
-          httpOnly: false,
-          path: '/',
-          sameSite: 'lax',
-          maxAge: 60 * 60 * 24 * 7,
-        }
-      );
-    } catch (cookieErr) {
-      console.warn('Gagal memperbarui cookie mentora_session:', cookieErr);
+    setSessionCookie(response, currentSession);
+    if (currentSession.email) {
+      saveVaultProfileToResponse(req, response, currentSession);
     }
 
     return response;
@@ -246,4 +259,8 @@ export async function PUT(req: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+export async function PATCH(req: NextRequest) {
+  return PUT(req);
 }

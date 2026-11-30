@@ -31,6 +31,7 @@ export interface BookingMentor {
   id: number;
   namaLengkap: string;
   namaPanggilan?: string;
+  email?: string;
   universitas?: string;
   prodi?: string;
   fotoProfil?: string;
@@ -108,6 +109,20 @@ export default function BookingModal({
 
     const bookings = loadStoredBookedSessions();
     setExistingBookings(bookings);
+
+    // Sinkronisasi slot sibuk mentor & user dari server /api/sessions?scope=busy
+    fetch(`/api/sessions?scope=busy&mentorId=${mentor.id}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.sessions) && data.sessions.length > 0) {
+          const merged = new Map<string, BookedSessionRecord>();
+          [...bookings, ...data.sessions].forEach((b: BookedSessionRecord) => {
+            if (b?.id) merged.set(b.id, b);
+          });
+          setExistingBookings(Array.from(merged.values()));
+        }
+      })
+      .catch(() => {});
 
     const localSlots = getMentorAvailabilitySlots(mentor.id, mentor.namaLengkap);
     setMentorSlots(localSlots);
@@ -263,7 +278,7 @@ export default function BookingModal({
     setErrorMsg("");
   };
 
-  const handleSubmitBooking = (e: React.FormEvent) => {
+  const handleSubmitBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
@@ -342,9 +357,11 @@ export default function BookingModal({
         id: `sesi-${Date.now()}`,
         mentorId: mentor.id,
         mentorName: mentor.namaLengkap,
+        mentorEmail: mentor.email || undefined,
         mentorPhoto: mentor.fotoProfil || "",
         menteeId: currentUser?.id,
         menteeName: currentUser?.namaLengkap || "Mentee",
+        menteeEmail: currentUser?.email || undefined,
         skill: selectedSkill,
         tanggalSesi,
         jamMulai,
@@ -355,6 +372,25 @@ export default function BookingModal({
         status: "PENDING",
         createdAt: new Date().toISOString(),
       };
+
+      // Kirim ke server /api/sessions agar mentor & admin menerima reservasi secara real-time
+      try {
+        const srvRes = await fetch("/api/sessions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bookingData),
+        });
+        if (srvRes.status === 409) {
+          const srvErr = await srvRes.json().catch(() => ({}));
+          setErrorMsg(
+            srvErr.message || "Jadwal bentrok dengan reservasi sesi lain.",
+          );
+          setLoading(false);
+          return;
+        }
+      } catch {
+        // Fallback localStorage tetap tersimpan
+      }
 
       const latest = loadStoredBookedSessions();
       latest.unshift(bookingData);

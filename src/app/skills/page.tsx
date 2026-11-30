@@ -38,37 +38,78 @@ export default function SkillManagementPage() {
   // Input states
   const [customLearnInput, setCustomLearnInput] = useState('');
   const [customTeachInput, setCustomTeachInput] = useState('');
+  const [availablePresetSkills, setAvailablePresetSkills] = useState<string[]>(PRESET_SKILLS);
 
-  // 1. Ambil data skill user yang sedang login
+  // 1. Ambil data skill user yang sedang login (gabungkan /api/auth/me & /api/profile/skills agar tidak pernah kosong)
   const fetchUserSkills = async () => {
     try {
-      const res = await fetch('/api/auth/me');
-      if (!res.ok) {
-        if (res.status === 401) {
+      const [authRes, profileSkillsRes, masterRes] = await Promise.all([
+        fetch('/api/auth/me', { cache: 'no-store' }),
+        fetch('/api/profile/skills', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/skills', { cache: 'no-store' }).catch(() => null),
+      ]);
+
+      if (!authRes.ok) {
+        if (authRes.status === 401) {
           router.push('/auth');
           return;
         }
         throw new Error('Gagal memuat profil');
       }
 
-      const data = await res.json();
+      const data = await authRes.json();
+      const learnSet = new Set<string>();
+      const teachSet = new Set<string>();
+
       if (data && data.user) {
         if (data.user.modeSesi) {
           setModeSesi(data.user.modeSesi);
         }
 
-        if (data.user.skills && data.user.skills.length > 0) {
-          const learn = data.user.skills
-            .filter((s: any) => s.tipe === 'LEARN')
-            .map((s: any) => s.skill.namaSkill);
-          const teach = data.user.skills
-            .filter((s: any) => s.tipe === 'TEACH')
-            .map((s: any) => s.skill.namaSkill);
+        const rawList = Array.isArray(data.user.skills) ? data.user.skills : [];
+        rawList.forEach((s: any) => {
+          const name = String(
+            s?.skill?.namaSkill || s?.skills?.nama_skill || s?.namaSkill || (typeof s === 'string' ? s : '')
+          ).trim();
+          if (!name) return;
+          const tipe = String(s?.tipe || s?.type || 'LEARN').toUpperCase();
+          if (tipe === 'TEACH') teachSet.add(name);
+          else learnSet.add(name);
+        });
+      }
 
-          setSkillsToLearn(learn);
-          setSkillsPossessed(teach);
+      if (profileSkillsRes && profileSkillsRes.ok) {
+        try {
+          const ps = await profileSkillsRes.json();
+          (ps?.skillsToLearn || []).forEach((s: any) => {
+            const name = String(s?.namaSkill || s?.nama_skill || (typeof s === 'string' ? s : '')).trim();
+            if (name) learnSet.add(name);
+          });
+          (ps?.skillsPossessed || []).forEach((s: any) => {
+            const name = String(s?.namaSkill || s?.nama_skill || (typeof s === 'string' ? s : '')).trim();
+            if (name) teachSet.add(name);
+          });
+        } catch {
+          // Abaikan parse error
         }
       }
+
+      if (masterRes && masterRes.ok) {
+        try {
+          const ms = await masterRes.json();
+          const masterNames = (ms?.skills || [])
+            .map((s: any) => String(s?.namaSkill || s?.nama_skill || '').trim())
+            .filter(Boolean);
+          if (masterNames.length > 0) {
+            setAvailablePresetSkills(Array.from(new Set([...PRESET_SKILLS, ...masterNames])));
+          }
+        } catch {
+          // Pakai PRESET_SKILLS bawaan
+        }
+      }
+
+      setSkillsToLearn(Array.from(learnSet));
+      setSkillsPossessed(Array.from(teachSet));
     } catch (err) {
       setErrorMsg('Gagal mengambil data keahlian pengguna.');
     } finally {
@@ -144,6 +185,7 @@ export default function SkillManagementPage() {
       });
 
       if (res.ok) {
+        window.dispatchEvent(new Event('profile-updated'));
         setSuccessMsg('✓ Data keahlian berhasil diperbarui dan tersimpan ke profil!');
         setTimeout(() => setSuccessMsg(''), 4000);
       } else {
@@ -177,11 +219,11 @@ export default function SkillManagementPage() {
         {/* Navigasi Balik ke Dashboard */}
         <div className="mb-6">
           <Link
-            href="/dashboard"
+            href="/dashboard?tab=skills"
             className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-bold text-ink shadow-2xs transition hover:border-primary hover:text-primary hover:bg-primary-soft/30 active:scale-[0.98]"
           >
             <ArrowLeft className="w-4 h-4 text-primary" />
-            <span>Kembali ke Dashboard Mentora</span>
+            <span>Kembali ke Keahlian Saya</span>
           </Link>
         </div>
 
@@ -309,7 +351,7 @@ export default function SkillManagementPage() {
                   Rekomendasi Cepat:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {PRESET_SKILLS.map((sk) => {
+                  {availablePresetSkills.map((sk) => {
                     const isSelected = skillsToLearn.includes(sk);
                     return (
                       <button
@@ -411,7 +453,7 @@ export default function SkillManagementPage() {
                   Rekomendasi Cepat:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {PRESET_SKILLS.map((sk) => {
+                  {availablePresetSkills.map((sk) => {
                     const isSelected = skillsPossessed.includes(sk);
                     return (
                       <button

@@ -25,6 +25,7 @@ function AuthContent() {
   // Status states
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [accountNotFound, setAccountNotFound] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
   useEffect(() => {
@@ -33,9 +34,17 @@ function AuthContent() {
       setActiveTab(tab);
     }
 
+    const prefillEmail = searchParams.get("email");
+    if (prefillEmail) {
+      setEmail(prefillEmail);
+    }
+
     const googleError = searchParams.get("google_error");
     if (googleError) {
       const errorMessages: Record<string, string> = {
+        not_registered: prefillEmail
+          ? `Akun Google ${prefillEmail} belum terdaftar di Mentora. Silakan klik "Daftar dengan Google" atau lengkapi form pendaftaran di bawah.`
+          : 'Akun Google Anda belum terdaftar di Mentora. Silakan daftar akun terlebih dahulu melalui tab Daftar.',
         not_configured:
           "Integrasi Google OAuth memerlukan konfigurasi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET pada server (Vercel Environment Variables). Sementara itu, silakan masuk atau daftar menggunakan email.",
         cancelled: "Proses masuk dengan akun Google dibatalkan.",
@@ -44,6 +53,7 @@ function AuthContent() {
         userinfo_failed: "Gagal mengambil profil akun Google Anda.",
         no_email: "Akun Google Anda tidak menyertakan alamat email yang valid.",
       };
+      setAccountNotFound(googleError === "not_registered");
       setErrorMsg(
         errorMessages[googleError] ||
           "Terjadi kendala saat menghubungkan dengan akun Google. Silakan coba lagi.",
@@ -54,18 +64,24 @@ function AuthContent() {
   const handleTabChange = (tab: "masuk" | "daftar") => {
     setActiveTab(tab);
     setErrorMsg("");
+    setAccountNotFound(false);
     setSuccessMsg("");
   };
 
   const handleGoogleAuth = () => {
     setErrorMsg("");
-    setSuccessMsg("Menghubungkan ke akun Google Anda...");
+    setAccountNotFound(false);
+    setSuccessMsg(
+      activeTab === "daftar"
+        ? "Menghubungkan ke Google untuk mendaftar..."
+        : "Menghubungkan ke akun Google Anda...",
+    );
     setLoading(true);
+    const params = new URLSearchParams();
+    params.set("mode", activeTab);
     const tujuan = searchParams.get("tujuan");
-    const targetUrl = tujuan
-      ? `/api/auth/google?tujuan=${encodeURIComponent(tujuan)}`
-      : "/api/auth/google";
-    window.location.href = targetUrl;
+    if (tujuan) params.set("tujuan", tujuan);
+    window.location.href = `/api/auth/google?${params.toString()}`;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -139,8 +155,14 @@ function AuthContent() {
         }
 
         if (!res.ok) {
+          const isUnregistered =
+            res.status === 404 || data.code === "ACCOUNT_NOT_FOUND";
+          setAccountNotFound(isUnregistered);
           setErrorMsg(
-            data.message || "Email atau password yang Anda masukkan salah.",
+            data.message ||
+              (isUnregistered
+                ? "Akun dengan email ini belum terdaftar di Mentora. Silakan daftar akun terlebih dahulu."
+                : "Email atau password yang Anda masukkan salah."),
           );
           setLoading(false);
           return;
@@ -300,9 +322,30 @@ function AuthContent() {
 
           {/* Feedback messages */}
           {errorMsg && (
-            <div className="mb-5 p-3.5 rounded-2xl bg-danger-tint border border-danger-soft text-danger text-xs font-medium flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
+            <div
+              role="alert"
+              className="mb-5 p-3.5 rounded-2xl bg-danger-tint border border-danger-soft text-danger text-xs font-medium space-y-2.5"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
+              </div>
+              {accountNotFound && activeTab === "masuk" && (
+                <div className="pl-6">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("daftar");
+                      setAccountNotFound(false);
+                      setErrorMsg("");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white transition hover:opacity-90"
+                  >
+                    <span>Daftar Akun Sekarang</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {successMsg && (

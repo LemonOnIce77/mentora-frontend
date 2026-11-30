@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { uploadMentorDocument } from "@/lib/upload-mentor-document";
 import MentorDocumentType from "@/components/MentorDocumentType";
+import MentorSkillSelector, { DEFAULT_REGISTERED_SKILLS } from "@/components/MentorSkillSelector";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { AlertCircle, Loader2 } from "lucide-react";
@@ -38,7 +39,9 @@ export default function MentorApplyPage() {
   const [uploading, setUploading] = useState(false);
 
   // Form states
-  const [skillsOffered, setSkillsOffered] = useState("");
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [ownedSkills, setOwnedSkills] = useState<string[]>([]);
+  const [registeredSkills, setRegisteredSkills] = useState<string[]>(DEFAULT_REGISTERED_SKILLS);
   const [pengalamanMengajar, setPengalamanMengajar] = useState("");
   const [dokumenNama, setDokumenNama] = useState("");
   const [dokumenUrl, setDokumenUrl] = useState("");
@@ -47,10 +50,15 @@ export default function MentorApplyPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  // 1. Ambil data profil pengguna & status pengajuan saat ini
+  // 1. Ambil data profil pengguna, skill yang dimiliki & daftar master skill
   const loadUserData = async () => {
     try {
-      const res = await fetch("/api/auth/me");
+      const [res, profileSkillsRes, masterRes] = await Promise.all([
+        fetch("/api/auth/me", { cache: "no-store" }),
+        fetch("/api/profile/skills", { cache: "no-store" }).catch(() => null),
+        fetch("/api/skills", { cache: "no-store" }).catch(() => null),
+      ]);
+
       if (!res.ok) {
         if (res.status === 401) {
           router.push("/auth");
@@ -60,12 +68,49 @@ export default function MentorApplyPage() {
       }
 
       const data = await res.json();
+      const teachSet = new Set<string>();
+
       if (data && data.user) {
         setUser(data.user);
         if (data.user.statusMentor === "PENDING" && data.user.dokumenKredensial) {
           setDokumenNama(data.user.dokumenKredensial);
         }
+        (data.user.skills || []).forEach((s: any) => {
+          const tipe = String(s?.tipe || s?.type || "").toUpperCase();
+          const name = String(s?.skill?.namaSkill || s?.skills?.nama_skill || s?.namaSkill || "").trim();
+          if (tipe === "TEACH" && name) teachSet.add(name);
+        });
       }
+
+      if (profileSkillsRes && profileSkillsRes.ok) {
+        try {
+          const ps = await profileSkillsRes.json();
+          (ps?.skillsPossessed || []).forEach((s: any) => {
+            const name = String(s?.namaSkill || s?.nama_skill || (typeof s === "string" ? s : "")).trim();
+            if (name) teachSet.add(name);
+          });
+        } catch {
+          // Abaikan
+        }
+      }
+
+      if (masterRes && masterRes.ok) {
+        try {
+          const ms = await masterRes.json();
+          const names = (ms?.skills || [])
+            .map((s: any) => String(s?.namaSkill || s?.nama_skill || "").trim())
+            .filter(Boolean);
+          if (names.length > 0) {
+            setRegisteredSkills(Array.from(new Set([...DEFAULT_REGISTERED_SKILLS, ...names])));
+          }
+        } catch {
+          // Pakai daftar bawaan
+        }
+      }
+
+      const ownedList = Array.from(teachSet);
+      setOwnedSkills(ownedList);
+      setSelectedSkills((prev) => (prev.length > 0 ? prev : ownedList));
     } catch (err) {
       setErrorMsg("Gagal memuat status pengajuan.");
     } finally {
@@ -116,8 +161,8 @@ export default function MentorApplyPage() {
     setErrorMsg("");
     setSuccessMsg("");
 
-    if (!skillsOffered.trim()) {
-      setErrorMsg("Mohon sebutkan keahlian yang ingin Anda ajarkan.");
+    if (selectedSkills.length === 0) {
+      setErrorMsg("Mohon pilih minimal satu keahlian yang ingin Anda ajarkan.");
       return;
     }
 
@@ -134,7 +179,7 @@ export default function MentorApplyPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          skillsOffered: skillsOffered.trim(),
+          skillsOffered: selectedSkills.join(", "),
           pengalamanMengajar: pengalamanMengajar.trim(),
           dokumenNama,
           dokumenUrl,
@@ -321,23 +366,18 @@ export default function MentorApplyPage() {
                 </div>
               </div>
 
-              {/* Field: Skills Offered */}
+              {/* Field: Skills Offered (Tersinkronisasi otomatis + Dropdown) */}
               <div>
                 <label className="block text-xs font-bold text-ink-secondary mb-1.5">
                   Materi / Keahlian yang Ingin Diajarkan{" "}
                   <span className="text-danger">*</span>
                 </label>
-                <input
-                  type="text"
-                  value={skillsOffered}
-                  onChange={(e) => setSkillsOffered(e.target.value)}
-                  placeholder="mis. UI/UX Design, Figma, Logika Pemrograman Web Dasar"
-                  required
-                  className="w-full px-4 py-2.5 rounded-xl border border-line text-sm text-ink focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
+                <MentorSkillSelector
+                  selectedSkills={selectedSkills}
+                  ownedSkills={ownedSkills}
+                  registeredSkills={registeredSkills}
+                  onChange={setSelectedSkills}
                 />
-                <p className="text-[11px] text-ink-muted mt-1">
-                  Pisahkan dengan koma jika menawarkan lebih dari satu keahlian.
-                </p>
               </div>
 
               {/* Field: Pengalaman Mengajar */}

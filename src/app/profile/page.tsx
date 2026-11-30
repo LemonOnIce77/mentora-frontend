@@ -16,12 +16,14 @@ import {
   ArrowLeft,
 } from "@/components/animated-icons";
 import LocationPicker from "@/components/LocationPicker";
+import ShopeeLocationModal from "@/components/ShopeeLocationModal";
 
 export default function ProfilePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [detectingGps, setDetectingGps] = useState(false);
+  const [showLocationModal, setShowLocationModal] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -286,14 +288,34 @@ export default function ProfilePage() {
               dapat memberikan rekomendasi teman terdekat.
             </p>
           </div>
-          <div className="mb-4">
-            <label className="block text-xs font-bold text-ink-secondary mb-1.5">
-              Lokasi Domisili (Untuk Sesi Offline / Fleksibel)
-            </label>
+          <div className="mb-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-bold text-ink-secondary">
+                Lokasi Domisili (Untuk Sesi Offline / Fleksibel)
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowLocationModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary-tint px-3 py-1.5 text-xs font-bold text-primary transition hover:bg-primary-soft/60"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Pilih Provinsi / Kota (Manual)</span>
+              </button>
+            </div>
             <LocationPicker
+              initialLocationName={domisili}
               onLocationDetected={(loc) => {
-                console.log("Koordinat:", loc.latitude, loc.longitude);
-                console.log("Kota:", loc.kota);
+                setLatitude(loc.latitude);
+                setLongitude(loc.longitude);
+                const resolvedText = [loc.kota, loc.provinsi]
+                  .filter(Boolean)
+                  .join(", ");
+                if (resolvedText) {
+                  setDomisili(resolvedText);
+                }
+                setSuccessMsg(
+                  `Lokasi berhasil diperbarui ke ${resolvedText || `${loc.latitude}, ${loc.longitude}`}. Klik Simpan Perubahan Profil untuk menyimpan.`,
+                );
               }}
             />
           </div>
@@ -457,6 +479,21 @@ export default function ProfilePage() {
           </div>
         </form>
       </main>
+
+      <ShopeeLocationModal
+        isOpen={showLocationModal}
+        onClose={() => setShowLocationModal(false)}
+        mode="profile"
+        currentLabel={domisili}
+        onSelect={(loc) => {
+          setDomisili(loc.label);
+          setLatitude(loc.latitude);
+          setLongitude(loc.longitude);
+          setSuccessMsg(
+            `Domisili dipilih: ${loc.label}. Klik "Simpan Perubahan Profil" untuk menyimpan ke akunmu.`,
+          );
+        }}
+      />
 
       <Footer workspace />
     </div>

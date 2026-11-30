@@ -17,9 +17,11 @@ export interface BookedSessionRecord {
   id: string;
   mentorId: number | string;
   mentorName: string;
+  mentorEmail?: string;
   mentorPhoto?: string;
   menteeId?: number | string;
   menteeName?: string;
+  menteeEmail?: string;
   skill: string;
   tanggalSesi: string;
   jamMulai: string;

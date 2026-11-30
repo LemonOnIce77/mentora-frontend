@@ -38,6 +38,10 @@ import {
 } from "@/lib/community-mentors";
 import { cn } from "@/lib/utils";
 import MentorDocumentType from "@/components/MentorDocumentType";
+import MentorSkillSelector, {
+  DEFAULT_REGISTERED_SKILLS,
+} from "@/components/MentorSkillSelector";
+import ShopeeLocationModal from "@/components/ShopeeLocationModal";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import BookingModal, { BookingMentor } from "@/components/BookingModal";
@@ -146,7 +150,11 @@ interface BookedSession {
   id: string;
   mentorId: number | string;
   mentorName: string;
+  mentorEmail?: string;
   mentorPhoto?: string;
+  menteeId?: number | string;
+  menteeName?: string;
+  menteeEmail?: string;
   skill: string;
   tanggalSesi: string;
   jamMulai: string;
@@ -331,42 +339,124 @@ export default function DashboardPage() {
     setTodayWib(dayInWib());
   }, []);
 
-  const loadBookedSessions = () => {
+  const isSessionForUser = (
+    s: BookedSession,
+    u: CurrentUser | null,
+  ): boolean => {
+    if (!u) return false;
+    const uid = String(u.id);
+    const uEmail = (u.email || "").toLowerCase().trim();
+    const isAsMentee =
+      (s.menteeId !== undefined &&
+        s.menteeId !== null &&
+        String(s.menteeId) === uid) ||
+      Boolean(
+        uEmail &&
+          s.menteeEmail &&
+          s.menteeEmail.toLowerCase().trim() === uEmail,
+      );
+    const isAsMentor =
+      (s.mentorId !== undefined &&
+        s.mentorId !== null &&
+        String(s.mentorId) === uid) ||
+      Boolean(
+        uEmail &&
+          s.mentorEmail &&
+          s.mentorEmail.toLowerCase().trim() === uEmail,
+      );
+    return isAsMentee || isAsMentor;
+  };
+
+  const loadBookedSessions = async (targetUser: CurrentUser | null = user) => {
+    if (!targetUser) {
+      setBookedSessions([]);
+      return;
+    }
     try {
-      const data: BookedSession[] = JSON.parse(
+      const localRaw: BookedSession[] = JSON.parse(
         localStorage.getItem("mentora_booked_sessions") || "[]",
       );
-      setBookedSessions(Array.isArray(data) ? data : []);
+      let serverSessions: BookedSession[] = [];
+      try {
+        const res = await fetch("/api/sessions", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          serverSessions = Array.isArray(data.sessions) ? data.sessions : [];
+        }
+      } catch {
+        // fallback localStorage
+      }
+
+      const mergedMap = new Map<string, BookedSession>();
+      [...(Array.isArray(localRaw) ? localRaw : []), ...serverSessions].forEach(
+        (item) => {
+          if (item && item.id) mergedMap.set(item.id, item);
+        },
+      );
+
+      // ISOLASI KETAT: Hanya tampilkan sesi milik akun yang sedang login (sebagai Mentee atau Mentor yang dituju)
+      const filtered = Array.from(mergedMap.values())
+        .filter((s) => isSessionForUser(s, targetUser))
+        .sort((a, b) =>
+          (b.createdAt || "").localeCompare(a.createdAt || ""),
+        );
+      setBookedSessions(filtered);
     } catch {
       setBookedSessions([]);
     }
   };
 
   useEffect(() => {
-    loadBookedSessions();
-  }, [isBookingOpen]);
+    if (user) {
+      void loadBookedSessions(user);
+    }
+  }, [isBookingOpen, user?.id]);
 
-  const handleCancelSession = (sessionId: string) => {
+  const handleCancelSession = async (sessionId: string) => {
     if (
       confirm(
         "Apakah kamu yakin ingin membatalkan reservasi sesi belajar ini?",
       )
     ) {
-      const updated = bookedSessions.filter((s) => s.id !== sessionId);
-      localStorage.setItem("mentora_booked_sessions", JSON.stringify(updated));
-      setBookedSessions(updated);
+      try {
+        const allRaw: BookedSession[] = JSON.parse(
+          localStorage.getItem("mentora_booked_sessions") || "[]",
+        );
+        const updatedRaw = allRaw.filter((s) => s.id !== sessionId);
+        localStorage.setItem("mentora_booked_sessions", JSON.stringify(updatedRaw));
+      } catch {
+        // ignore
+      }
+      setBookedSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      fetch(`/api/sessions?id=${encodeURIComponent(sessionId)}`, {
+        method: "DELETE",
+      }).catch(() => {});
     }
   };
 
-  const handleUpdateSessionStatus = (
+  const handleUpdateSessionStatus = async (
     sessionId: string,
     newStatus: "CONFIRMED" | "REJECTED",
   ) => {
-    const updated = bookedSessions.map((s) =>
-      s.id === sessionId ? { ...s, status: newStatus } : s,
+    try {
+      const allRaw: BookedSession[] = JSON.parse(
+        localStorage.getItem("mentora_booked_sessions") || "[]",
+      );
+      const updatedRaw = allRaw.map((s) =>
+        s.id === sessionId ? { ...s, status: newStatus } : s,
+      );
+      localStorage.setItem("mentora_booked_sessions", JSON.stringify(updatedRaw));
+    } catch {
+      // ignore
+    }
+    setBookedSessions((prev) =>
+      prev.map((s) => (s.id === sessionId ? { ...s, status: newStatus } : s)),
     );
-    localStorage.setItem("mentora_booked_sessions", JSON.stringify(updated));
-    setBookedSessions(updated);
+    fetch("/api/sessions", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: sessionId, status: newStatus }),
+    }).catch(() => {});
   };
 
   // Mentors list state
@@ -387,6 +477,8 @@ export default function DashboardPage() {
   const [nearbyRadius, setNearbyRadius] = useState<number | null>(null);
   const [mentorSort, setMentorSort] = useState<"default" | "distance" | "poin">("default");
   const [showNearbyMap, setShowNearbyMap] = useState(false);
+  const [showDestinationModal, setShowDestinationModal] = useState(false);
+  const [showProfileLocationModal, setShowProfileLocationModal] = useState(false);
   const [nearbyStatusMsg, setNearbyStatusMsg] = useState("");
   const [certSubmitting, setCertSubmitting] = useState(false);
   const [certSuccessMsg, setCertSuccessMsg] = useState("");
@@ -398,7 +490,10 @@ export default function DashboardPage() {
   const [adminError, setAdminError] = useState(false);
 
   // Mentor application form state
-  const [applySkills, setApplySkills] = useState("");
+  const [selectedApplySkills, setSelectedApplySkills] = useState<string[]>([]);
+  const [registeredMasterSkills, setRegisteredMasterSkills] = useState<string[]>(
+    DEFAULT_REGISTERED_SKILLS,
+  );
   const [applyExperience, setApplyExperience] = useState("");
   const [applyDocName, setApplyDocName] = useState("");
   const [applyDocSize, setApplyDocSize] = useState<number>();
@@ -534,6 +629,28 @@ export default function DashboardPage() {
       };
 
       setUser(mergedUser);
+      const ownedForApply = Array.from(
+        new Set(
+          (mergedUser.skills || [])
+            .filter((s) => String(s.tipe || (s as any).type).toUpperCase() === "TEACH")
+            .map((s) => String(s.skill?.namaSkill || (s as any).namaSkill || "").trim())
+            .filter(Boolean),
+        ),
+      );
+      setSelectedApplySkills((prev) => (prev.length > 0 ? prev : ownedForApply));
+      fetch("/api/skills", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const names = (d?.skills || [])
+            .map((s: any) => String(s?.namaSkill || s?.nama_skill || "").trim())
+            .filter(Boolean);
+          if (names.length > 0) {
+            setRegisteredMasterSkills(
+              Array.from(new Set([...DEFAULT_REGISTERED_SKILLS, ...names])),
+            );
+          }
+        })
+        .catch(() => {});
       setProfileForm({
         namaLengkap: mergedUser.namaLengkap,
         namaPanggilan: mergedUser.namaPanggilan ?? "",
@@ -642,8 +759,8 @@ export default function DashboardPage() {
   const handleApplyMentor = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setApplyError("");
-    if (!applySkills || !applyDocUrl || uploadingDocument) {
-      setApplyError("Mohon isi skill yang ditawarkan dan unggah dokumen kredensial terlebih dahulu.");
+    if (selectedApplySkills.length === 0 || !applyDocUrl || uploadingDocument) {
+      setApplyError("Mohon pilih minimal satu keahlian yang ingin diajarkan dan unggah dokumen kredensial terlebih dahulu.");
       return;
     }
     setApplyLoading(true);
@@ -652,7 +769,7 @@ export default function DashboardPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          skillsOffered: applySkills,
+          skillsOffered: selectedApplySkills.join(", "),
           pengalamanMengajar: applyExperience,
           dokumenNama: applyDocName,
           dokumenUrl: applyDocUrl,
@@ -1107,19 +1224,56 @@ export default function DashboardPage() {
                   )}
                 </div>
 
-                {/* Nearby Peer-Finder & Filter Wilayah Terintegrasi (FR-09) */}
+                {/* Nearby Peer-Finder & Pemilih Kota Tujuan ala Shopee (FR-09) */}
                 <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line/70 pt-3.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    {/* Filter Daerah / Kota */}
+                    {/* Pemilih Kota Tujuan (Shopee-style Location Picker) */}
+                    <button
+                      type="button"
+                      onClick={() => setShowDestinationModal(true)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition shadow-2xs",
+                        selectedCityFilter || nearbyLocation
+                          ? "border-primary bg-primary-tint text-primary"
+                          : "border-primary/30 bg-primary-tint/50 text-primary hover:bg-primary-soft/60",
+                      )}
+                    >
+                      <MapPin className="size-3.5 shrink-0" />
+                      <span>
+                        {selectedCityFilter
+                          ? `Tujuan: ${selectedCityFilter} (Ganti)`
+                          : nearbyLocation
+                            ? `Lokasi: ${nearbyLocation.label} (Ganti)`
+                            : "Pilih Kota Tujuan (mis. Malang)"}
+                      </span>
+                    </button>
+
+                    {/* Filter Daerah / Kota Cepat */}
                     <div className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-1.5">
-                      <MapPin className="size-3.5 text-primary shrink-0" />
                       <label htmlFor="city-filter" className="sr-only">
                         Filter Daerah
                       </label>
                       <select
                         id="city-filter"
                         value={selectedCityFilter}
-                        onChange={(e) => setSelectedCityFilter(e.target.value)}
+                        onChange={(e) => {
+                          const nextCity = e.target.value;
+                          setSelectedCityFilter(nextCity);
+                          if (nextCity) {
+                            const info = CITY_COORDINATES[nextCity.toLowerCase()];
+                            if (info) {
+                              setNearbyLocation({
+                                latitude: info.lat,
+                                longitude: info.lng,
+                                label: info.label,
+                              });
+                              setMentorSort("distance");
+                              setNearbyStatusMsg(
+                                `Menampilkan mentor di sekitar ${info.label} (urut terdekat).`,
+                              );
+                            }
+                          }
+                        }}
                         className="bg-transparent text-xs font-bold text-ink outline-none cursor-pointer"
                       >
                         <option value="">Semua Daerah</option>
@@ -1465,36 +1619,62 @@ export default function DashboardPage() {
                   </div>
 
                   {displayedSessions.length > 0 ? (
-                    displayedSessions.map((session) => (
+                    displayedSessions.map((session) => {
+                      const isIncomingMentorOrder =
+                        String(user.id) === String(session.mentorId) ||
+                        Boolean(
+                          user.email &&
+                            session.mentorEmail &&
+                            user.email.toLowerCase() ===
+                              session.mentorEmail.toLowerCase(),
+                        );
+                      const partnerDisplayName = isIncomingMentorOrder
+                        ? session.menteeName || "Mahasiswa Mentee"
+                        : session.mentorName;
+                      const partnerDisplayPhoto = isIncomingMentorOrder
+                        ? ""
+                        : session.mentorPhoto || "";
+                      const chatTargetId = isIncomingMentorOrder
+                        ? session.menteeId
+                        : session.mentorId;
+
+                      return (
                       <article
                         key={session.id}
                         className="flex flex-col gap-4 bg-surface px-4 py-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between"
                       >
                         <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
-                          {session.mentorPhoto &&
-                          !brokenImageUrls[session.mentorPhoto] ? (
+                          {partnerDisplayPhoto &&
+                          !brokenImageUrls[partnerDisplayPhoto] ? (
                             <img
-                              src={session.mentorPhoto}
-                              alt={session.mentorName}
+                              src={partnerDisplayPhoto}
+                              alt={partnerDisplayName}
                               onError={() =>
-                                markImageBroken(session.mentorPhoto)
+                                markImageBroken(partnerDisplayPhoto)
                               }
                               className="size-10 shrink-0 rounded-xl border border-line object-cover object-top sm:size-11"
                             />
                           ) : (
                             <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-primary-soft text-xs font-extrabold text-primary sm:size-11 sm:text-sm">
-                              {cleanInitials(session.mentorName)}
+                              {cleanInitials(partnerDisplayName)}
                             </div>
                           )}
 
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                               <h3 className="text-sm font-bold text-ink sm:text-base">
-                                {session.mentorName}
+                                {partnerDisplayName}
                               </h3>
+                              {isIncomingMentorOrder && (
+                                <Badge variant="outline">
+                                  Pesanan Masuk (Sebagai Mentor)
+                                </Badge>
+                              )}
                               {session.status === "PENDING" ? (
                                 <Badge variant="warning-light">
-                                  Menunggu Persetujuan Mentor
+                                  {isIncomingMentorOrder
+                                    ? "Menunggu Persetujuanmu"
+                                    : "Menunggu Persetujuan Mentor"}
                                 </Badge>
                               ) : session.status === "REJECTED" ? (
                                 <Badge variant="destructive-light">
@@ -1546,7 +1726,7 @@ export default function DashboardPage() {
 
                         <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-3 sm:gap-3 lg:border-t-0 lg:pt-0">
                           {/* Tombol Terima / Tolak khusus bagi Mentor yang dituju */}
-                          {session.status === "PENDING" && String(user.id) === String(session.mentorId) && (
+                          {session.status === "PENDING" && isIncomingMentorOrder && (
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
@@ -1574,32 +1754,37 @@ export default function DashboardPage() {
                           >
                             {session.status === "PENDING" ? "Batalkan pengajuan" : "Batalkan sesi"}
                           </button>
-                          <Link
-                            href={`/mentors/${session.mentorId}`}
-                            className="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-primary underline-offset-4 hover:underline sm:min-h-10 sm:text-sm"
-                          >
-                            Profil
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              router.push(
-                                `/chat?partnerId=${session.mentorId}&name=${encodeURIComponent(
-                                  session.mentorName,
-                                )}`,
-                              )
-                            }
-                            className="action-primary inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors sm:min-h-10 sm:px-4 sm:text-sm"
-                          >
-                            <MessageCircle
-                              className="size-3.5"
-                              aria-hidden="true"
-                            />
-                            <span>Buka chat</span>
-                          </button>
+                          {!isIncomingMentorOrder && (
+                            <Link
+                              href={`/mentors/${session.mentorId}`}
+                              className="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-primary underline-offset-4 hover:underline sm:min-h-10 sm:text-sm"
+                            >
+                              Profil
+                            </Link>
+                          )}
+                          {chatTargetId && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                router.push(
+                                  `/chat?partnerId=${chatTargetId}&name=${encodeURIComponent(
+                                    partnerDisplayName,
+                                  )}`,
+                                )
+                              }
+                              className="action-primary inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors sm:min-h-10 sm:px-4 sm:text-sm"
+                            >
+                              <MessageCircle
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Buka chat</span>
+                            </button>
+                          )}
                         </div>
                       </article>
-                    ))
+                      );
+                    })
                   ) : bookedSessions.length > 0 ? (
                     <FramePanel className="flex flex-col items-center justify-center p-8 text-center sm:p-12">
                       <div className="mb-3 grid size-12 place-items-center rounded-2xl border border-line bg-canvas text-ink-muted">
@@ -1682,7 +1867,7 @@ export default function DashboardPage() {
 
                 <button
                   type="button"
-                  onClick={() => router.push("/onboarding")}
+                  onClick={() => router.push("/skills")}
                   className="action-primary inline-flex min-h-10 items-center gap-2 rounded-full px-5 text-xs font-bold transition-colors sm:text-sm"
                 >
                   <Edit3 className="size-4" aria-hidden="true" />
@@ -1735,14 +1920,27 @@ export default function DashboardPage() {
                       </Badge>
                     </div>
 
-                    {user.role !== "Mentor" || user.statusMentor !== "APPROVED" ? (
+                    <div className="flex flex-wrap gap-2">
+                      {taughtSkills.map((s) => (
+                        <Badge key={s.id} variant="outline">
+                          {s.skill?.namaSkill || (s as any).namaSkill || (typeof s === "string" ? s : "")}
+                        </Badge>
+                      ))}
+                      {taughtSkills.length === 0 && (
+                        <p className="text-sm text-ink-muted">
+                          Belum ada skill yang ditambahkan.
+                        </p>
+                      )}
+                    </div>
+
+                    {(user.role !== "Mentor" || user.statusMentor !== "APPROVED") && (
                       <div className="rounded-2xl border border-warning-soft bg-warning-tint p-4 space-y-2.5">
                         <p className="text-xs font-bold text-ink flex items-center gap-1.5">
                           <ShieldCheck className="size-4 text-warning-accent" />
                           <span>Status Akun: Mentee (Belum Menjadi Mentor)</span>
                         </p>
                         <p className="text-xs leading-relaxed text-ink-secondary">
-                          Mentee hanya dapat memesan sesi belajar. Hanya mentor yang telah diverifikasi dan disetujui Admin yang dapat mengajar sesi belajar.
+                          Skill yang sudah kamu miliki akan tersinkronisasi otomatis ke formulir pengajuan mentor. Hanya mentor yang telah disetujui Admin yang dapat mengajar sesi belajar.
                         </p>
                         <div className="pt-1">
                           <Link
@@ -1753,19 +1951,6 @@ export default function DashboardPage() {
                             <ChevronRight className="size-3" />
                           </Link>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {taughtSkills.map((s) => (
-                          <Badge key={s.id} variant="outline">
-                            {s.skill?.namaSkill || (s as any).namaSkill || (typeof s === "string" ? s : "")}
-                          </Badge>
-                        ))}
-                        {taughtSkills.length === 0 && (
-                          <p className="text-sm text-ink-muted">
-                            Belum ada skill yang ditambahkan.
-                          </p>
-                        )}
                       </div>
                     )}
                   </div>
@@ -1957,19 +2142,29 @@ export default function DashboardPage() {
                           Domisili &amp; Lokasi (Nearby)
                         </label>
                         {editProfileMode && (
-                          <button
-                            type="button"
-                            onClick={handleDetectLocation}
-                            disabled={detectingLocation}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-primary underline-offset-4 hover:underline"
-                          >
-                            <MapPin className="size-3.5" aria-hidden="true" />
-                            <span>
-                              {detectingLocation
-                                ? "Mendeteksi…"
-                                : "Deteksi GPS"}
-                            </span>
-                          </button>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setShowProfileLocationModal(true)}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-primary underline-offset-4 hover:underline"
+                            >
+                              <MapPin className="size-3.5" aria-hidden="true" />
+                              <span>Pilih Wilayah</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleDetectLocation}
+                              disabled={detectingLocation}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-ink-secondary underline-offset-4 hover:text-primary hover:underline"
+                            >
+                              <LocateFixed className="size-3.5" aria-hidden="true" />
+                              <span>
+                                {detectingLocation
+                                  ? "Mendeteksi…"
+                                  : "Deteksi GPS"}
+                              </span>
+                            </button>
+                          </div>
                         )}
                       </div>
                       <input
@@ -2204,25 +2399,22 @@ export default function DashboardPage() {
                       )}
 
                       <div>
-                        <label
-                          htmlFor="apply-skills"
-                          className="mb-1.5 block text-xs font-bold text-ink-secondary"
-                        >
+                        <label className="mb-1.5 block text-xs font-bold text-ink-secondary">
                           Skill yang Ingin Kamu Ajarkan{" "}
                           <span className="text-danger">*</span>
                         </label>
-                        <input
-                          id="apply-skills"
-                          type="text"
-                          value={applySkills}
-                          onChange={(e) => setApplySkills(e.target.value)}
-                          placeholder="mis. UI/UX Design, Figma, Programming Web Dasar"
-                          required
-                          className="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-accent/20"
+                        <MentorSkillSelector
+                          selectedSkills={selectedApplySkills}
+                          ownedSkills={taughtSkills
+                            .map((s) =>
+                              String(
+                                s.skill?.namaSkill || (s as any).namaSkill || "",
+                              ).trim(),
+                            )
+                            .filter(Boolean)}
+                          registeredSkills={registeredMasterSkills}
+                          onChange={setSelectedApplySkills}
                         />
-                        <p className="mt-1 text-xs text-ink-muted">
-                          Pisahkan dengan koma jika lebih dari satu.
-                        </p>
                       </div>
 
                       <div>
@@ -2456,6 +2648,47 @@ export default function DashboardPage() {
         }}
         mentor={bookingMentor}
         initialDate={bookingDay}
+      />
+
+      <ShopeeLocationModal
+        isOpen={showDestinationModal}
+        onClose={() => setShowDestinationModal(false)}
+        mode="destination"
+        currentLabel={selectedCityFilter || nearbyLocation?.label || user.domisili || ""}
+        onSelect={(loc) => {
+          setNearbyLocation({
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            label: loc.label,
+          });
+          setSelectedCityFilter(loc.source === "manual" ? loc.city : "");
+          setMentorSort("distance");
+          setNearbyStatusMsg(
+            `Menampilkan mentor terdekat di sekitar ${loc.label}.`,
+          );
+        }}
+        onResetAll={() => {
+          setSelectedCityFilter("");
+          setNearbyLocation(null);
+          setNearbyRadius(null);
+          setMentorSort("default");
+          setNearbyStatusMsg("Menampilkan mentor dari seluruh kota.");
+        }}
+      />
+
+      <ShopeeLocationModal
+        isOpen={showProfileLocationModal}
+        onClose={() => setShowProfileLocationModal(false)}
+        mode="profile"
+        currentLabel={profileForm.domisili}
+        onSelect={(loc) => {
+          setProfileForm((prev) => ({
+            ...prev,
+            domisili: loc.label,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+          }));
+        }}
       />
 
       <Footer workspace />

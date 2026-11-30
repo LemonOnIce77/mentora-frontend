@@ -10,6 +10,8 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const origin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || url.origin;
   const tujuan = url.searchParams.get("tujuan") || "";
+  const rawMode = (url.searchParams.get("mode") || "masuk").toLowerCase();
+  const mode: "masuk" | "daftar" = rawMode === "daftar" ? "daftar" : "masuk";
 
   if (!clientId || !clientSecret) {
     const fallbackUrl = new URL("/auth", origin);
@@ -20,6 +22,7 @@ export async function GET(req: NextRequest) {
   const statePayload = JSON.stringify({
     nonce: crypto.randomBytes(16).toString("hex"),
     tujuan,
+    mode,
   });
   const state = Buffer.from(statePayload).toString("base64url");
   const redirectUri = `${origin}/api/auth/google/callback`;

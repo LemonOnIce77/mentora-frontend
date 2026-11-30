@@ -15,6 +15,7 @@ import {
 import dynamic from 'next/dynamic';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import ShopeeLocationModal from '@/components/ShopeeLocationModal';
 
 const PartnerMap = dynamic(() => import('@/components/PartnerMap'), { ssr: false, loading: () => <p role="status">Memuat peta...</p> });
 
@@ -41,6 +42,9 @@ export default function MatchingPage() {
   const [radius, setRadius] = useState<number | null>(null);
   const [sort, setSort] = useState<'score' | 'distance'>('score');
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [destinationLabel, setDestinationLabel] = useState<string>('');
+  const [destinationCity, setDestinationCity] = useState<string>('');
+  const [showLocationModal, setShowLocationModal] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState('');
   const [missingSkills, setMissingSkills] = useState(false);
@@ -265,12 +269,14 @@ export default function MatchingPage() {
   const withDistance = useMemo(() => partners.map((p) => ({ ...p, distanceKm: location && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) ? haversine(location.latitude, location.longitude, p.latitude, p.longitude) : undefined })), [partners, location]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const cityQ = destinationCity.trim().toLowerCase();
     const results = withDistance.filter((p) => {
       const searchable = [p.namaLengkap, p.universitas, p.prodi, p.domisili, ...p.skillsDitawarkan, ...p.skillsDibutuhkan].join(' ').toLowerCase();
-      return (!q || searchable.includes(q)) && (radius === null || (p.distanceKm !== undefined && p.distanceKm <= radius));
+      const matchCity = !cityQ || p.domisili.toLowerCase().includes(cityQ);
+      return (!q || searchable.includes(q)) && matchCity && (radius === null || (p.distanceKm !== undefined && p.distanceKm <= radius));
     });
     return results.sort((a, b) => sort === 'score' ? b.matchScore - a.matchScore : (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
-  }, [withDistance, search, radius, sort]);
+  }, [withDistance, search, destinationCity, radius, sort]);
 
   const activateLocation = () => {
     setLocating(true); setLocationMessage('');
@@ -331,17 +337,29 @@ export default function MatchingPage() {
               />
             </label>
             <button
+              type="button"
+              onClick={() => setShowLocationModal(true)}
+              className="inline-flex min-h-10 sm:min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary-tint px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-primary transition hover:bg-primary-soft/60 shadow-2xs"
+            >
+              <MapPin className="h-4 w-4 text-primary" />
+              <span>
+                {destinationLabel
+                  ? `Tujuan: ${destinationLabel} (Ubah)`
+                  : "Pilih Kota Tujuan (mis. Malang)"}
+              </span>
+            </button>
+            <button
               onClick={activateLocation}
               disabled={locating}
               className="inline-flex min-h-10 sm:min-h-11 items-center justify-center gap-2 rounded-xl action-primary px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold disabled:opacity-60 transition shadow-xs"
             >
-              <LocateFixed className="h-4 w-4 text-primary" />
+              <LocateFixed className="h-4 w-4" />
               <span>
                 {locating
                   ? "Mendeteksi lokasi..."
                   : location
                     ? "Perbarui Lokasi GPS"
-                    : "Aktifkan Lokasi Terdekat (GPS)"}
+                    : "Aktifkan GPS"}
               </span>
             </button>
           </div>
@@ -560,6 +578,27 @@ export default function MatchingPage() {
           </section>
         )}
       </main>
+      <ShopeeLocationModal
+        isOpen={showLocationModal}
+        onClose={() => setShowLocationModal(false)}
+        mode="destination"
+        currentLabel={destinationLabel || user?.domisili || ''}
+        onSelect={(loc) => {
+          setLocation({ latitude: loc.latitude, longitude: loc.longitude });
+          setDestinationLabel(loc.label);
+          setDestinationCity(loc.source === 'manual' ? loc.city : '');
+          setSort('distance');
+          setLocationMessage(
+            `Menampilkan partner belajar di sekitar ${loc.label}.`
+          );
+        }}
+        onResetAll={() => {
+          setDestinationLabel('');
+          setDestinationCity('');
+          setRadius(null);
+          setLocationMessage('Menampilkan partner dari seluruh kota.');
+        }}
+      />
       <Footer workspace />
     </div>
   );

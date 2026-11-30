@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
-import { hasProfileDetails, mentorProfileFields } from '@/lib/mentor-eligibility';
+import {
+  buildFormattedSkills,
+  saveVaultProfileToResponse,
+  setSessionCookie,
+} from '@/lib/profile-vault';
+import { upsertRuntimeUser } from '@/lib/runtime-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +16,6 @@ type SkillLevel = NonNullable<Prisma.user_skillsCreateInput['level']>;
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Validasi autentikasi
     const authUser = await getAuthUser(req);
 
     if (!authUser || !authUser.id) {
@@ -21,7 +25,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Ambil data dari frontend
     const body = await req.json();
 
     const {
@@ -47,7 +50,6 @@ export async function POST(req: NextRequest) {
 
     const userId = BigInt(authUser.id);
 
-    // 3. Bersihkan data skill
     const normalizeSkills = (skills: unknown[]): string[] => {
       return Array.from(
         new Set(
@@ -69,17 +71,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let profile = null;
-    try {
-      profile = await prisma.users.findUnique({
-        where: { id: userId },
-        select: mentorProfileFields,
-      });
-    } catch (dbErr) {
-      console.warn('DB check fallback in step 2 onboarding:', dbErr);
-    }
-
-    // Coba simpan menggunakan transaksi database bila tersambung
     try {
       await prisma.$transaction(async (tx: any) => {
         await tx.user_skills.deleteMany({
@@ -133,54 +124,39 @@ export async function POST(req: NextRequest) {
         });
       });
     } catch (txErr) {
-      console.warn('Database offline during step 2 onboarding, using session cookie fallback:', txErr);
+      console.warn('Database offline during step 2 onboarding, using runtime & vault fallback:', txErr);
     }
 
-    // Bangun daftar skill terformat untuk cookie
-    const formattedSkills = [
-      ...learnSkills.map((s, idx) => ({
-        id: idx + 100,
-        tipe: 'LEARN',
-        level: 'Dasar',
-        skill: { id: idx + 100, namaSkill: s, kategori: 'Umum' },
-      })),
-      ...possessedSkills.map((s, idx) => ({
-        id: idx + 200,
-        tipe: 'TEACH',
-        level: 'Mahir',
-        skill: { id: idx + 200, namaSkill: s, kategori: 'Umum' },
-      })),
-    ];
-
-    const response = NextResponse.json({
-      success: true,
-      message: 'Onboarding berhasil diselesaikan! Selamat datang di Mentora.',
-    });
+    const formattedSkills = buildFormattedSkills(learnSkills, possessedSkills);
 
     const currentSession = {
       ...authUser,
+      id: Number(authUser.id),
       modeSesi,
       onboardingCompleted: true,
       skills: formattedSkills,
     };
 
-    try {
-      response.cookies.set(
-        'mentora_session',
-        encodeURIComponent(JSON.stringify(currentSession)),
-        {
-          httpOnly: false,
-          path: '/',
-          sameSite: 'lax',
-          maxAge: 60 * 60 * 24 * 7,
-        }
-      );
-    } catch (cookieErr) {
-      console.warn('Failed to set mentora_session in step 2:', cookieErr);
+    if (currentSession.email) {
+      upsertRuntimeUser({
+        ...currentSession,
+        isLoggedIn: true,
+        lastActiveAt: Date.now(),
+      });
+    }
+
+    const response = NextResponse.json({
+      success: true,
+      message: 'Minat dan keahlian berhasil disimpan!',
+      skills: formattedSkills,
+    });
+
+    setSessionCookie(response, currentSession);
+    if (currentSession.email) {
+      saveVaultProfileToResponse(req, response, currentSession);
     }
 
     return response;
-
   } catch (error) {
     console.error('Error in step 2 onboarding:', error);
 

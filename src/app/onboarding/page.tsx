@@ -7,8 +7,9 @@ import MentoraLogo from "@/components/MentoraLogo";
 import { useSession } from "@/components/SessionProvider";
 import { accountHome } from "@/lib/account-home";
 import { logoutTo } from "@/lib/logout";
-import { Camera, Info, Lightbulb, Loader2 } from "lucide-react";
+import { Camera, Info, Lightbulb, Loader2, MapPin } from "lucide-react";
 import { ArrowRight, ArrowLeft, Check, CheckCircle2, Upload, Plus } from "@/components/animated-icons";
+import ShopeeLocationModal from "@/components/ShopeeLocationModal";
 
 const PRESET_SKILLS = [
   "UI/UX Design",
@@ -44,6 +45,9 @@ export default function OnboardingPage() {
   const [prodi, setProdi] = useState("");
   const [semester, setSemester] = useState("");
   const [domisili, setDomisili] = useState("");
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [showLocationModal, setShowLocationModal] = useState(false);
   const [tglLahir, setTglLahir] = useState("");
   const [bio, setBio] = useState("");
   const [fotoProfil, setFotoProfil] = useState<string>("");
@@ -87,6 +91,8 @@ export default function OnboardingPage() {
         setProdi(user.prodi ?? "");
         setSemester(user.semester ?? "");
         setDomisili(user.domisili ?? "");
+        if (typeof user.latitude === "number") setLatitude(user.latitude);
+        if (typeof user.longitude === "number") setLongitude(user.longitude);
         setTglLahir(user.tglLahir ?? "");
         setBio(user.bio ?? "");
         setFotoProfil(user.fotoProfil ?? "");
@@ -160,6 +166,8 @@ export default function OnboardingPage() {
           prodi,
           semester,
           domisili,
+          latitude,
+          longitude,
           tglLahir,
           bio,
           fotoProfil,
@@ -495,14 +503,24 @@ export default function OnboardingPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-ink-secondary mb-1">
-                      Domisili <span className="text-danger">*</span>
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-bold text-ink-secondary">
+                        Domisili <span className="text-danger">*</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowLocationModal(true)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                      >
+                        <MapPin className="w-3 h-3" />
+                        <span>Pilih Wilayah</span>
+                      </button>
+                    </div>
                     <input
                       type="text"
                       value={domisili}
                       onChange={(e) => setDomisili(e.target.value)}
-                      placeholder="mis. Depok, Jawa Barat"
+                      placeholder="mis. Malang, Jawa Timur"
                       required
                       className="w-full px-3.5 py-2.5 rounded-xl border border-line text-sm focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
                     />
@@ -777,6 +795,17 @@ export default function OnboardingPage() {
           </div>
         )}
       </main>
+      <ShopeeLocationModal
+        isOpen={showLocationModal}
+        onClose={() => setShowLocationModal(false)}
+        mode="profile"
+        currentLabel={domisili}
+        onSelect={(loc) => {
+          setDomisili(loc.label);
+          setLatitude(loc.latitude);
+          setLongitude(loc.longitude);
+        }}
+      />
     </div>
   );
 }

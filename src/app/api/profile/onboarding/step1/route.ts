@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
+import {
+  saveVaultProfileToResponse,
+  setSessionCookie,
+} from '@/lib/profile-vault';
+import { upsertRuntimeUser } from '@/lib/runtime-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +32,8 @@ export async function POST(req: NextRequest) {
       tglLahir,
       bio,
       fotoProfil,
+      latitude,
+      longitude,
     } = body;
 
     if (!namaLengkap || !namaLengkap.trim()) {
@@ -41,6 +48,15 @@ export async function POST(req: NextRequest) {
       if (value === null || value === '') return null;
       return String(value).trim();
     };
+
+    const parsedLat =
+      latitude !== undefined && latitude !== null && latitude !== '' && Number.isFinite(Number(latitude))
+        ? Number(latitude)
+        : (authUser as any).latitude ?? null;
+    const parsedLng =
+      longitude !== undefined && longitude !== null && longitude !== '' && Number.isFinite(Number(longitude))
+        ? Number(longitude)
+        : (authUser as any).longitude ?? null;
 
     let userResult = {
       id: authUser.id.toString(),
@@ -63,6 +79,8 @@ export async function POST(req: NextRequest) {
           tgl_lahir: nullableString(tglLahir),
           bio: nullableString(bio),
           foto_profil: nullableString(fotoProfil),
+          latitude: parsedLat,
+          longitude: parsedLng,
         },
         select: {
           id: true,
@@ -77,18 +95,12 @@ export async function POST(req: NextRequest) {
         namaPanggilan: updatedUser.nama_panggilan ?? '',
       };
     } catch (dbErr) {
-      console.warn('Database offline during onboarding step 1, using cookie fallback:', dbErr);
+      console.warn('Database offline during onboarding step 1, using runtime & vault fallback:', dbErr);
     }
 
-    const response = NextResponse.json({
-      success: true,
-      message: 'Data diri berhasil disimpan!',
-      user: userResult,
-    });
-
-    // Update mentora_session cookie
     const currentSession = {
       ...authUser,
+      id: Number(authUser.id),
       namaLengkap: namaLengkap.trim(),
       namaPanggilan: nullableString(namaPanggilan) ?? authUser.namaPanggilan ?? '',
       universitas: nullableString(universitas) ?? authUser.universitas ?? '',
@@ -101,25 +113,31 @@ export async function POST(req: NextRequest) {
         fotoProfil && String(fotoProfil).startsWith('data:')
           ? (authUser.fotoProfil || '')
           : (nullableString(fotoProfil) ?? authUser.fotoProfil ?? ''),
+      latitude: parsedLat,
+      longitude: parsedLng,
+      skills: Array.isArray(authUser.skills) ? authUser.skills : [],
     };
 
-    try {
-      response.cookies.set(
-        'mentora_session',
-        encodeURIComponent(JSON.stringify(currentSession)),
-        {
-          httpOnly: false,
-          path: '/',
-          sameSite: 'lax',
-          maxAge: 60 * 60 * 24 * 7,
-        }
-      );
-    } catch (cookieErr) {
-      console.warn('Failed to set mentora_session in step 1:', cookieErr);
+    if (currentSession.email) {
+      upsertRuntimeUser({
+        ...currentSession,
+        isLoggedIn: true,
+        lastActiveAt: Date.now(),
+      });
+    }
+
+    const response = NextResponse.json({
+      success: true,
+      message: 'Data diri berhasil disimpan!',
+      user: userResult,
+    });
+
+    setSessionCookie(response, currentSession);
+    if (currentSession.email) {
+      saveVaultProfileToResponse(req, response, currentSession);
     }
 
     return response;
-
   } catch (error) {
     console.error('Error saving step 1 data:', error);
 

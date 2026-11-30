@@ -7,6 +7,7 @@ import {
   haversineKm,
   resolveCoordinates,
 } from '@/lib/community-mentors';
+import { getRuntimeStore } from '@/lib/runtime-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +29,37 @@ export async function GET(req: NextRequest) {
     userLng !== null &&
     Number.isFinite(userLat) &&
     Number.isFinite(userLng);
+
+  const getRuntimeVerifiedMentors = () => {
+    const store = getRuntimeStore();
+    return Array.from(store.users.values())
+      .filter(
+        (u) =>
+          (u.role === 'Mentor' || u.statusMentor === 'APPROVED') &&
+          !DEFAULT_COMMUNITY_MENTORS.some((cm) => cm.id === u.id)
+      )
+      .map((u) => ({
+        id: Number(u.id),
+        namaLengkap: u.namaLengkap,
+        namaPanggilan: u.namaPanggilan || u.namaLengkap.split(' ')[0] || 'Mentor',
+        email: u.email,
+        universitas: u.universitas || 'Universitas Mentora',
+        prodi: u.prodi || '-',
+        semester: u.semester || '-',
+        domisili: u.domisili || 'Bandung, Jawa Barat',
+        latitude: u.latitude ?? null,
+        longitude: u.longitude ?? null,
+        bio: u.bio || 'Mentor terverifikasi komunitas Mentora.',
+        fotoProfil: u.fotoProfil || '',
+        role: 'Mentor',
+        statusMentor: 'APPROVED',
+        totalPoin: u.totalPoin || 0,
+        modeSesi: u.modeSesi || 'Fleksibel',
+        skills: (u.skills || [])
+          .filter((s) => s.tipe === 'TEACH')
+          .map((s) => ({ id: s.id, skill: s.skill })),
+      }));
+  };
 
   const enrichAndFilter = (list: any[]) => {
     let items = list.map((m, idx) => {
@@ -94,6 +126,7 @@ export async function GET(req: NextRequest) {
         id: true,
         nama_lengkap: true,
         nama_panggilan: true,
+        email: true,
         universitas: true,
         prodi: true,
         semester: true,
@@ -118,6 +151,7 @@ export async function GET(req: NextRequest) {
       id: Number(m.id),
       namaLengkap: m.nama_lengkap,
       namaPanggilan: m.nama_panggilan ?? '',
+      email: m.email,
       universitas: m.universitas ?? '',
       prodi: m.prodi ?? '',
       semester: m.semester ?? '',
@@ -140,18 +174,31 @@ export async function GET(req: NextRequest) {
       })),
     }));
 
-    if (mappedMentors.length < 3) {
-      mappedMentors = [
-        ...mappedMentors,
-        ...DEFAULT_COMMUNITY_MENTORS.filter(
-          (cm) => !mappedMentors.some((m) => m.id === cm.id)
-        ),
-      ];
-    }
+    const combinedCommunity = [
+      ...getRuntimeVerifiedMentors(),
+      ...DEFAULT_COMMUNITY_MENTORS,
+    ];
 
-    return NextResponse.json({ mentors: enrichAndFilter(mappedMentors) });
+    mappedMentors = [
+      ...mappedMentors,
+      ...combinedCommunity.filter(
+        (cm) => !mappedMentors.some((m) => m.id === cm.id)
+      ),
+    ];
+
+    return NextResponse.json(
+      { mentors: enrichAndFilter(mappedMentors) },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (error) {
     console.warn('DB offline saat memuat mentor, memakai data cadangan komunitas:', error);
-    return NextResponse.json({ mentors: enrichAndFilter(DEFAULT_COMMUNITY_MENTORS) });
+    const fallbackList = [
+      ...getRuntimeVerifiedMentors(),
+      ...DEFAULT_COMMUNITY_MENTORS,
+    ];
+    return NextResponse.json(
+      { mentors: enrichAndFilter(fallbackList) },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }

@@ -23,9 +23,16 @@ type ChatMessage = {
   forwardQuery?: string;
 };
 
+type ChatParticipant = {
+  id: string;
+  name: string;
+  photo?: string;
+};
+
 type ChatRoom = {
   id: string;
   participantIds: string[];
+  participants?: Record<string, ChatParticipant>;
   partnerId: string;
   partnerName: string;
   partnerPhoto?: string;
@@ -36,7 +43,11 @@ type BookedSession = {
   id: string;
   mentorId: number | string;
   mentorName: string;
+  mentorEmail?: string;
   mentorPhoto?: string;
+  menteeId?: number | string;
+  menteeName?: string;
+  menteeEmail?: string;
   skill: string;
   tanggalSesi: string;
   jamMulai: string;
@@ -65,6 +76,7 @@ export default function ChatPage() {
   const [partnerName, setPartnerName] = useState('Partner belajar');
   const [userId, setUserId] = useState('');
   const [userName, setUserName] = useState('');
+  const [userPhoto, setUserPhoto] = useState('');
   const [allRooms, setAllRooms] = useState<ChatRoom[]>([]);
   const [currentRoom, setCurrentRoom] = useState<ChatRoom | null>(null);
   const [message, setMessage] = useState('');
@@ -107,13 +119,90 @@ export default function ChatPage() {
     return { ...room, messages: merged };
   }, []);
 
-  // Muat data sesi auth dan rooms
+  // Resolusi tampilan lawan bicara agar akun Mentor tidak pernah melihat dirinya sendiri sebagai partner
+  const resolveRoomForUser = useCallback(
+    (
+      room: ChatRoom,
+      currentId: string,
+      currentName: string,
+      sessions: BookedSession[],
+    ): ChatRoom | null => {
+      const ids = Array.isArray(room.participantIds)
+        ? room.participantIds.map(String)
+        : [];
+      if (!ids.includes(currentId)) return null;
+
+      const otherId = ids.find((id) => id !== currentId);
+      if (!otherId || otherId === currentId) return null;
+
+      const lowerCurrent = currentName.trim().toLowerCase();
+      const participantInfo = room.participants?.[otherId];
+
+      let resolvedName = participantInfo?.name || '';
+      let resolvedPhoto = participantInfo?.photo || '';
+
+      if (
+        !resolvedName &&
+        String(room.partnerId) === otherId &&
+        room.partnerName &&
+        room.partnerName.trim().toLowerCase() !== lowerCurrent
+      ) {
+        resolvedName = room.partnerName;
+        resolvedPhoto = room.partnerPhoto || '';
+      }
+
+      if (!resolvedName) {
+        const matchAsMentor = sessions.find((s) => String(s.mentorId) === otherId);
+        const matchAsMentee = sessions.find((s) => String(s.menteeId) === otherId);
+        if (matchAsMentor && matchAsMentor.mentorName.trim().toLowerCase() !== lowerCurrent) {
+          resolvedName = matchAsMentor.mentorName;
+          resolvedPhoto = matchAsMentor.mentorPhoto || '';
+        } else if (matchAsMentee && (matchAsMentee.menteeName || '').trim().toLowerCase() !== lowerCurrent) {
+          resolvedName = matchAsMentee.menteeName || `Mahasiswa #${otherId}`;
+        }
+      }
+
+      if (!resolvedName) {
+        // Cari dari pengirim pesan di dalam room
+        const otherMsg = (room.messages || []).find(
+          (m) => m.senderId !== 'mentora-bot' && String(m.senderId) === otherId,
+        );
+        resolvedName = otherMsg ? `Partner Belajar #${otherId}` : `Partner Belajar #${otherId}`;
+      }
+
+      const nextParticipants: Record<string, ChatParticipant> = {
+        ...(room.participants || {}),
+        [currentId]: {
+          id: currentId,
+          name: currentName,
+          photo: room.participants?.[currentId]?.photo || '',
+        },
+        [otherId]: {
+          id: otherId,
+          name: resolvedName,
+          photo: resolvedPhoto,
+        },
+      };
+
+      return {
+        ...room,
+        participantIds: [currentId, otherId],
+        participants: nextParticipants,
+        partnerId: otherId,
+        partnerName: resolvedName,
+        partnerPhoto: resolvedPhoto,
+      };
+    },
+    [],
+  );
+
+  // Muat data sesi auth dan rooms (TERISOLASI KETAT per akun yang sedang login)
   useEffect(() => {
     let cancelled = false;
 
     const loadData = async () => {
       try {
-        const res = await fetch('/api/auth/me');
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
         if (!res.ok) {
           router.replace('/auth');
           return;
@@ -125,70 +214,199 @@ export default function ChatPage() {
         }
 
         const currentId = String(data.user.id);
+        const currentEmail = String(data.user.email || '').toLowerCase().trim();
         const currentName = data.user.namaLengkap || data.user.namaPanggilan || 'Saya';
+        const currentPhoto = data.user.fotoProfil || '';
         if (cancelled) return;
 
         setUserId(currentId);
         setUserName(currentName);
+        setUserPhoto(currentPhoto);
 
-        let stored: ChatRoom[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-        const storedBookings: BookedSession[] = JSON.parse(
+        // 1. Gabungkan sesi dari server (/api/sessions) dan localStorage, lalu filter ketat hanya milik akun ini
+        const localBookingsRaw: BookedSession[] = JSON.parse(
           localStorage.getItem(BOOKINGS_KEY) || '[]'
         );
-        setBookedSessions(storedBookings);
+        let serverBookings: BookedSession[] = [];
+        try {
+          const sRes = await fetch('/api/sessions', { cache: 'no-store' });
+          if (sRes.ok) {
+            const sJson = await sRes.json();
+            serverBookings = Array.isArray(sJson.sessions) ? sJson.sessions : [];
+          }
+        } catch {
+          // fallback localStorage
+        }
 
-        storedBookings.forEach((b) => {
-          const mId = String(b.mentorId);
-          const exists = stored.find(
-            (r) => r.participantIds.includes(currentId) && r.participantIds.includes(mId)
-          );
+        const sessionMap = new Map<string, BookedSession>();
+        [...localBookingsRaw, ...serverBookings].forEach((b) => {
+          if (b && b.id) sessionMap.set(b.id, b);
+        });
+
+        const myBookings = Array.from(sessionMap.values()).filter((b) => {
+          const isMentee =
+            (b.menteeId !== undefined && String(b.menteeId) === currentId) ||
+            Boolean(currentEmail && b.menteeEmail && b.menteeEmail.toLowerCase().trim() === currentEmail);
+          const isMentor =
+            (b.mentorId !== undefined && String(b.mentorId) === currentId) ||
+            Boolean(currentEmail && b.mentorEmail && b.mentorEmail.toLowerCase().trim() === currentEmail);
+          return isMentee || isMentor;
+        });
+
+        setBookedSessions(myBookings);
+
+        // 2. Muat semua room tersimpan di localStorage + room milik user ini dari server (/api/chat?mine=1)
+        let rawStored: ChatRoom[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        try {
+          const mineRes = await fetch('/api/chat?mine=1', { cache: 'no-store' });
+          if (mineRes.ok) {
+            const mineData = await mineRes.json();
+            const serverRooms: any[] = Array.isArray(mineData.rooms) ? mineData.rooms : [];
+            serverRooms.forEach((sr) => {
+              const roomId = sr.roomId;
+              const existingIdx = rawStored.findIndex((r) => r.id === roomId);
+              if (existingIdx >= 0) {
+                rawStored[existingIdx] = mergeServerMessages(
+                  {
+                    ...rawStored[existingIdx],
+                    participants: {
+                      ...(rawStored[existingIdx].participants || {}),
+                      ...(sr.participants || {}),
+                    },
+                  },
+                  sr.messages || [],
+                );
+              } else {
+                const otherId = (sr.participantIds || []).find((id: string) => String(id) !== currentId) || '';
+                if (otherId) {
+                  const otherMeta = sr.participants?.[otherId];
+                  rawStored = [
+                    {
+                      id: roomId,
+                      participantIds: sr.participantIds || [currentId, otherId],
+                      participants: sr.participants || {},
+                      partnerId: otherId,
+                      partnerName: otherMeta?.name || `Partner #${otherId}`,
+                      partnerPhoto: otherMeta?.photo || '',
+                      messages: (sr.messages || []).map((sm: any) => ({
+                        id: sm.id,
+                        senderId: sm.senderId,
+                        senderRole: sm.senderRole,
+                        mode: sm.mode,
+                        content: sm.content,
+                        createdAt: sm.createdAt,
+                      })),
+                    },
+                    ...rawStored,
+                  ];
+                }
+              }
+            });
+          }
+        } catch {
+          // fallback localStorage
+        }
+
+        // 3. Sinkronkan room otomatis HANYA dari sesi yang melibatkan akun ini (sebagai Mentee atau Mentor)
+        myBookings.forEach((b) => {
+          const isCurrentUserMentor =
+            String(b.mentorId) === currentId ||
+            Boolean(currentEmail && b.mentorEmail && b.mentorEmail.toLowerCase().trim() === currentEmail);
+
+          const otherId = isCurrentUserMentor ? String(b.menteeId || '') : String(b.mentorId || '');
+          const otherName = isCurrentUserMentor
+            ? b.menteeName || 'Mahasiswa Mentee'
+            : b.mentorName || 'Mentor';
+          const otherPhoto = isCurrentUserMentor ? '' : b.mentorPhoto || '';
+
+          if (!otherId || otherId === currentId) return;
+
+          const roomId = `room-${[currentId, otherId].sort().join('-')}`;
+          const exists = rawStored.find((r) => r.id === roomId);
           if (!exists) {
             const newRoom: ChatRoom = {
-              id: `room-${[currentId, mId].sort().join('-')}`,
-              participantIds: [currentId, mId],
-              partnerId: mId,
-              partnerName: b.mentorName,
-              partnerPhoto: b.mentorPhoto,
+              id: roomId,
+              participantIds: [currentId, otherId],
+              participants: {
+                [currentId]: { id: currentId, name: currentName, photo: currentPhoto },
+                [otherId]: { id: otherId, name: otherName, photo: otherPhoto },
+              },
+              partnerId: otherId,
+              partnerName: otherName,
+              partnerPhoto: otherPhoto,
               messages: [
                 {
-                  id: `welcome-${Date.now()}-${mId}`,
+                  id: `welcome-${b.id}-${otherId}`,
                   senderId: 'mentora-bot',
                   senderRole: 'bot',
                   mode: 'bot',
-                  content: `Halo ${currentName}! Saya Asisten Bot Mentora. Sesi belajar materi ${b.skill} bersama ${b.mentorName} telah tercatat untuk ${b.tanggalSesi} pukul ${b.jamMulai}–${b.jamSelesai} WIB.\n\nKamu bisa menanyakan pertanyaan umum lewat Bot Otomatis di bawah, atau beralih ke mode "Chat Langsung ke Mentor (Real-time)" kapan saja!`,
+                  content: `Halo ${currentName}! Saya Asisten Bot Mentora. Sesi belajar materi ${b.skill} bersama ${otherName} telah tercatat untuk ${b.tanggalSesi} pukul ${b.jamMulai}–${b.jamSelesai} WIB.\n\nKamu bisa menanyakan pertanyaan umum lewat Bot Otomatis di bawah, atau beralih ke mode "Chat Langsung ke Mentor (Real-time)" kapan saja!`,
                   createdAt: b.createdAt || new Date().toISOString(),
                 },
               ],
             };
-            stored = [newRoom, ...stored];
+            rawStored = [newRoom, ...rawStored];
+          } else {
+            // Pastikan metadata kedua peserta selalu tersimpan lengkap
+            exists.participants = {
+              ...(exists.participants || {}),
+              [currentId]: { id: currentId, name: currentName, photo: currentPhoto },
+              [otherId]: { id: otherId, name: otherName, photo: otherPhoto || exists.participants?.[otherId]?.photo || '' },
+            };
           }
         });
 
-        if (partnerId && partnerId !== currentId) {
-          let selected = stored.find(
-            (item) => item.participantIds.includes(currentId) && item.participantIds.includes(partnerId)
-          );
+        // 4. Jika URL meminta partnerId tertentu (dan BUKAN diri sendiri)
+        const targetPartnerId = partnerId && partnerId !== currentId ? partnerId : '';
+        if (targetPartnerId) {
+          const roomId = `room-${[currentId, targetPartnerId].sort().join('-')}`;
+          let selected = rawStored.find((item) => item.id === roomId);
 
           if (!selected) {
-            const relatedBooking = storedBookings.find((b) => String(b.mentorId) === partnerId);
+            const relatedBooking = myBookings.find(
+              (b) => String(b.mentorId) === targetPartnerId || String(b.menteeId) === targetPartnerId,
+            );
+            const safePartnerName =
+              partnerName && partnerName.trim().toLowerCase() !== currentName.trim().toLowerCase()
+                ? partnerName
+                : relatedBooking
+                  ? String(relatedBooking.mentorId) === targetPartnerId
+                    ? relatedBooking.mentorName
+                    : relatedBooking.menteeName || 'Partner Belajar'
+                  : 'Partner Belajar';
+
             selected = {
-              id: `room-${[currentId, partnerId].sort().join('-')}`,
-              participantIds: [currentId, partnerId],
-              partnerId,
-              partnerName,
-              partnerPhoto: relatedBooking?.mentorPhoto || '',
+              id: roomId,
+              participantIds: [currentId, targetPartnerId],
+              participants: {
+                [currentId]: { id: currentId, name: currentName, photo: currentPhoto },
+                [targetPartnerId]: {
+                  id: targetPartnerId,
+                  name: safePartnerName,
+                  photo:
+                    relatedBooking && String(relatedBooking.mentorId) === targetPartnerId
+                      ? relatedBooking.mentorPhoto || ''
+                      : '',
+                },
+              },
+              partnerId: targetPartnerId,
+              partnerName: safePartnerName,
+              partnerPhoto:
+                relatedBooking && String(relatedBooking.mentorId) === targetPartnerId
+                  ? relatedBooking.mentorPhoto || ''
+                  : '',
               messages: [
                 {
                   id: `bot-intro-${Date.now()}`,
                   senderId: 'mentora-bot',
                   senderRole: 'bot',
                   mode: 'bot',
-                  content: `Halo! Saya Asisten Bot Mentora untuk ruang diskusi bersama ${partnerName}. Pilih pertanyaan cepat di bawah untuk jawaban instan, atau aktifkan "Chat Langsung ke Mentor" untuk berdiskusi secara real-time.`,
+                  content: `Halo! Saya Asisten Bot Mentora untuk ruang diskusi bersama ${safePartnerName}. Pilih pertanyaan cepat di bawah untuk jawaban instan, atau aktifkan "Chat Langsung ke Mentor" untuk berdiskusi secara real-time.`,
                   createdAt: new Date().toISOString(),
                 },
               ],
             };
-            stored = [selected, ...stored];
+            rawStored = [selected, ...rawStored];
           }
 
           if (!selected.participantIds.includes(currentId)) {
@@ -196,28 +414,54 @@ export default function ChatPage() {
             return;
           }
 
-          // Sinkronisasi awal dari server /api/chat
           try {
-            const srvRes = await fetch(`/api/chat?roomId=${encodeURIComponent(selected.id)}`);
+            const srvRes = await fetch(`/api/chat?roomId=${encodeURIComponent(selected.id)}`, {
+              cache: 'no-store',
+            });
             if (srvRes.ok) {
               const srvData = await srvRes.json();
-              selected = mergeServerMessages(selected, srvData.messages || []);
-              stored = stored.map((r) => (r.id === selected!.id ? selected! : r));
+              selected = mergeServerMessages(
+                {
+                  ...selected,
+                  participants: {
+                    ...(selected.participants || {}),
+                    ...(srvData.participants || {}),
+                  },
+                },
+                srvData.messages || [],
+              );
+              rawStored = rawStored.map((r) => (r.id === selected!.id ? selected! : r));
             }
           } catch {
             // fallback localStorage
           }
 
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-          setAllRooms(stored);
-          setCurrentRoom(selected);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(rawStored));
+
+          // PENTING: Tampilkan HANYA room milik user ini & sudah di-resolve lawan bicaranya!
+          const myVisibleRooms = rawStored
+            .map((r) => resolveRoomForUser(r, currentId, currentName, myBookings))
+            .filter((r): r is ChatRoom => r !== null);
+
+          const resolvedSelected =
+            myVisibleRooms.find((r) => r.id === selected!.id) ||
+            resolveRoomForUser(selected, currentId, currentName, myBookings);
+
+          setAllRooms(myVisibleRooms);
+          setCurrentRoom(resolvedSelected);
         } else {
-          const myRooms = stored.filter((r) => r.participantIds.includes(currentId));
-          setAllRooms(stored);
-          if (myRooms.length > 0) {
-            setCurrentRoom(myRooms[0]);
-            setPartnerId(myRooms[0].partnerId);
-            setPartnerName(myRooms[0].partnerName);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(rawStored));
+          const myVisibleRooms = rawStored
+            .map((r) => resolveRoomForUser(r, currentId, currentName, myBookings))
+            .filter((r): r is ChatRoom => r !== null);
+
+          setAllRooms(myVisibleRooms);
+          if (myVisibleRooms.length > 0) {
+            setCurrentRoom(myVisibleRooms[0]);
+            setPartnerId(myVisibleRooms[0].partnerId);
+            setPartnerName(myVisibleRooms[0].partnerName);
+          } else {
+            setCurrentRoom(null);
           }
         }
       } catch (error) {
@@ -231,7 +475,7 @@ export default function ChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [router, partnerId, partnerName, mergeServerMessages]);
+  }, [router, partnerId, partnerName, mergeServerMessages, resolveRoomForUser]);
 
   // Real-time polling & cross-tab BroadcastChannel sync saat ruang chat terbuka
   useEffect(() => {
@@ -240,9 +484,12 @@ export default function ChatPage() {
     const syncFromStorage = () => {
       try {
         const stored: ChatRoom[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-        const fresh = stored.find((r) => r.id === currentRoom.id);
+        const myVisible = stored
+          .map((r) => resolveRoomForUser(r, userId, userName, bookedSessions))
+          .filter((r): r is ChatRoom => r !== null);
+        const fresh = myVisible.find((r) => r.id === currentRoom.id);
         if (fresh && fresh.messages.length !== currentRoom.messages.length) {
-          setAllRooms(stored);
+          setAllRooms(myVisible);
           setCurrentRoom(fresh);
         }
       } catch {
@@ -277,7 +524,10 @@ export default function ChatPage() {
             const stored: ChatRoom[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
             const updated = stored.map((r) => (r.id === merged.id ? merged : r));
             localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-            setAllRooms(updated);
+            const myVisible = updated
+              .map((r) => resolveRoomForUser(r, userId, userName, bookedSessions))
+              .filter((r): r is ChatRoom => r !== null);
+            setAllRooms(myVisible);
             return merged;
           });
         }
@@ -297,14 +547,16 @@ export default function ChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [currentRoom?.messages.length, botTyping]);
 
-  // Cari sesi aktif (PENDING / CONFIRMED / BOOKED) dengan partner yang sedang dibuka
+  // Cari sesi aktif (PENDING / CONFIRMED / BOOKED) dengan partner yang sedang dibuka (sebagai Mentee maupun Mentor)
   const activeSession = useMemo(() => {
     if (!currentRoom) return null;
     return bookedSessions.find(
       (b) =>
-        String(b.mentorId) === String(currentRoom.partnerId) && isActiveBooking(b.status),
+        isActiveBooking(b.status) &&
+        ((String(b.mentorId) === String(currentRoom.partnerId) && String(b.menteeId) === String(userId)) ||
+          (String(b.menteeId) === String(currentRoom.partnerId) && String(b.mentorId) === String(userId))),
     );
-  }, [bookedSessions, currentRoom]);
+  }, [bookedSessions, currentRoom, userId]);
 
   const selectRoom = (room: ChatRoom) => {
     setCurrentRoom(room);
@@ -403,6 +655,15 @@ export default function ChatPage() {
   const appendMessagesToRoom = (newMsgs: ChatMessage[], targetRoom: ChatRoom) => {
     const nextRoom: ChatRoom = {
       ...targetRoom,
+      participants: {
+        ...(targetRoom.participants || {}),
+        [userId]: { id: userId, name: userName, photo: userPhoto },
+        [targetRoom.partnerId]: {
+          id: targetRoom.partnerId,
+          name: targetRoom.partnerName,
+          photo: targetRoom.partnerPhoto || '',
+        },
+      },
       messages: [...targetRoom.messages, ...newMsgs],
     };
 
@@ -413,7 +674,10 @@ export default function ChatPage() {
       : [nextRoom, ...stored];
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedStored));
-    setAllRooms(updatedStored);
+    const myVisible = updatedStored
+      .map((r) => resolveRoomForUser(r, userId, userName, bookedSessions))
+      .filter((r): r is ChatRoom => r !== null);
+    setAllRooms(myVisible);
     setCurrentRoom(nextRoom);
 
     if (typeof BroadcastChannel !== 'undefined') {
@@ -425,13 +689,16 @@ export default function ChatPage() {
     return nextRoom;
   };
 
-  const persistMessageToServer = (roomId: string, msg: ChatMessage) => {
+  const persistMessageToServer = (room: ChatRoom, msg: ChatMessage) => {
     fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         id: msg.id,
-        roomId,
+        roomId: room.id,
+        partnerId: room.partnerId,
+        partnerName: room.partnerName,
+        partnerPhoto: room.partnerPhoto || '',
         content: msg.content,
         senderRole: msg.senderRole || 'user',
         mode: msg.mode || 'direct',
@@ -456,7 +723,7 @@ export default function ChatPage() {
     };
 
     const updatedRoom = appendMessagesToRoom([userMsg], currentRoom);
-    persistMessageToServer(updatedRoom.id, userMsg);
+    persistMessageToServer(updatedRoom, userMsg);
     setMessage('');
 
     // Jika mode Bot FAQ Otomatis aktif, berikan balasan otomatis cepat
@@ -476,7 +743,7 @@ export default function ChatPage() {
         setCurrentRoom((latestRoom) => {
           if (!latestRoom || latestRoom.id !== updatedRoom.id) return latestRoom;
           const next = appendMessagesToRoom([botMsg], latestRoom);
-          persistMessageToServer(next.id, botMsg);
+          persistMessageToServer(next, botMsg);
           return next;
         });
         setBotTyping(false);

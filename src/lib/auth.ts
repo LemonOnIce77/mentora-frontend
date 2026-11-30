@@ -1,9 +1,18 @@
-
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { NextRequest } from 'next/server';
 import { prisma } from './prisma';
 import { approvalCount, mentorIdentity } from './mentor-eligibility';
+import {
+  getVaultProfile,
+  vaultRecordToSessionUser,
+} from './profile-vault';
+import {
+  resolveRuntimeUserByEmail,
+  resolveRuntimeUserById,
+  toPublicAuthUser,
+  upsertRuntimeUser,
+} from './runtime-store';
 
 const JWT_SECRET =
   process.env.JWT_SECRET || 'mentora_super_secret_jwt_key_sprint_1_2026';
@@ -15,9 +24,7 @@ export interface TokenPayload {
 }
 
 // HASH PASSWORD
-export async function hashPassword(
-  password: string
-): Promise<string> {
+export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 10);
 }
 
@@ -37,9 +44,7 @@ export function signToken(payload: TokenPayload): string {
 }
 
 // VERIFY JWT
-export function verifyToken(
-  token: string
-): TokenPayload | null {
+export function verifyToken(token: string): TokenPayload | null {
   try {
     return jwt.verify(token, JWT_SECRET) as TokenPayload;
   } catch {
@@ -92,23 +97,74 @@ export async function getAuthUser(req: NextRequest) {
   if (!token) return null;
 
   const payload = verifyToken(token);
-
   if (!payload) return null;
 
-  const readSessionCookieFallback = () => {
+  const readFallbackUser = () => {
+    let sessionObj: any = null;
     const sessionCookie = req.cookies.get('mentora_session')?.value;
     if (sessionCookie) {
       try {
-        return JSON.parse(decodeURIComponent(sessionCookie));
+        sessionObj = JSON.parse(decodeURIComponent(sessionCookie));
       } catch {
-        return null;
+        try {
+          sessionObj = JSON.parse(sessionCookie);
+        } catch {
+          sessionObj = null;
+        }
       }
     }
-    return null;
+
+    const vaultRec = getVaultProfile(req, payload.email);
+    const runtimeRec =
+      resolveRuntimeUserByEmail(payload.email) ||
+      resolveRuntimeUserById(payload.userId);
+
+    const vaultUser = vaultRec ? vaultRecordToSessionUser(vaultRec) : null;
+    const runtimeUser = runtimeRec ? toPublicAuthUser(runtimeRec) : null;
+
+    if (!sessionObj && !vaultUser && !runtimeUser) {
+      return null;
+    }
+
+    // Gabungkan data terbaru: session -> vault -> runtime (jika runtime punya pembaruan admin seperti poin/role)
+    const base = {
+      ...(runtimeUser || {}),
+      ...(vaultUser || {}),
+      ...(sessionObj || {}),
+    };
+
+    // Jika runtime memiliki pembaruan lebih baru dari vault (misal admin approve mentor atau ubah koin)
+    if (runtimeRec) {
+      if (runtimeRec.role === 'Mentor' && runtimeRec.statusMentor === 'APPROVED') {
+        base.role = 'Mentor';
+        base.statusMentor = 'APPROVED';
+      }
+      if (
+        typeof runtimeRec.totalPoin === 'number' &&
+        runtimeRec.totalPoin !== (vaultRec?.totalPoin ?? sessionObj?.totalPoin) &&
+        runtimeRec.lastActiveAt >= (vaultRec?.updatedAt ?? 0)
+      ) {
+        base.totalPoin = runtimeRec.totalPoin;
+      }
+      if ((!base.skills || base.skills.length === 0) && runtimeRec.skills?.length) {
+        base.skills = runtimeRec.skills;
+      }
+    }
+
+    if (vaultUser && (!base.skills || base.skills.length === 0) && vaultUser.skills?.length) {
+      base.skills = vaultUser.skills;
+    }
+
+    return {
+      ...base,
+      id: Number(base.id || payload.userId),
+      email: base.email || payload.email,
+      role: base.role || payload.role || 'Mentee',
+      skills: Array.isArray(base.skills) ? base.skills : [],
+    };
   };
 
   try {
-    // Ambil data terbaru dari database
     const user = await prisma.users.findUnique({
       where: {
         id: BigInt(payload.userId),
@@ -116,42 +172,42 @@ export async function getAuthUser(req: NextRequest) {
       include: { _count: approvalCount },
     });
 
-    if (!user) return readSessionCookieFallback();
+    if (!user) return readFallbackUser();
 
-    // Ambil skill dari tabel user_skills
     const skills = await getUserSkills(user.id);
 
-    return {
+    const authResult = {
       id: Number(user.id),
       namaLengkap: user.nama_lengkap || '',
       namaPanggilan: user.nama_panggilan || '',
       email: user.email,
-
       universitas: user.universitas || '',
       prodi: user.prodi || '',
       semester: user.semester || '',
       domisili: user.domisili || '',
+      tglLahir: user.tgl_lahir || '',
       bio: user.bio || '',
-
       fotoProfil: user.foto_profil || '',
-
       ...mentorIdentity(user),
-
-      onboardingCompleted:
-        user.onboarding_completed || false,
-
-      dokumenKredensial:
-        user.dokumen_kredensial || '',
-
+      onboardingCompleted: user.onboarding_completed || false,
+      dokumenKredensial: user.dokumen_kredensial || '',
       totalPoin: user.total_poin || 0,
-
       modeSesi: user.mode_sesi || 'Fleksibel',
-
+      latitude: user.latitude ?? null,
+      longitude: user.longitude ?? null,
       skills,
     };
 
+    upsertRuntimeUser({
+      ...authResult,
+      skills: authResult.skills as any,
+      isLoggedIn: true,
+      lastActiveAt: Date.now(),
+    });
+
+    return authResult;
   } catch (error) {
-    console.warn('Database offline / unreachable in getAuthUser, using cookie session fallback:', error);
-    return readSessionCookieFallback();
+    console.warn('Database offline / unreachable in getAuthUser, using fallback store/vault:', error);
+    return readFallbackUser();
   }
 }

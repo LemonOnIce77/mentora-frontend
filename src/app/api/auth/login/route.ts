@@ -6,244 +6,212 @@ import {
   signToken,
   getUserSkills,
 } from '@/lib/auth';
+import {
+  getVaultProfile,
+  saveVaultProfileToResponse,
+  setSessionCookie,
+  vaultRecordToSessionUser,
+} from '@/lib/profile-vault';
+import {
+  resolveRuntimeUserByEmail,
+  toPublicAuthUser,
+  upsertRuntimeUser,
+} from '@/lib/runtime-store';
 
 export const dynamic = 'force-dynamic';
 
-const ADMIN_DEMO_USER = {
-  id: 3,
-  namaLengkap: "Admin Mentora",
-  namaPanggilan: "Admin",
-  email: "admin@mentora.my.id",
-  universitas: "Universitas Mentora",
-  prodi: "Administrasi",
-  semester: "8",
-  domisili: "Jakarta",
-  bio: "Pengelola dan verifikator komunitas Mentora.",
-  role: "Admin",
-  statusMentor: "NONE",
-  totalPoin: 100,
-  modeSesi: "Online",
-  onboardingCompleted: true,
-  dokumenKredensial: "",
-  skills: [],
-};
-
-const MENTEE_DEMO_USER = {
-  id: 1,
-  namaLengkap: "Budi Pratama",
-  namaPanggilan: "Budi",
-  email: "mentee@mentora.my.id",
-  universitas: "Universitas Telkom",
-  prodi: "Teknik Informatika",
-  semester: "4",
-  domisili: "Bandung",
-  bio: "Mahasiswa aktif yang antusias belajar teknologi web dan bertukar skill.",
-  role: "Mentee",
-  statusMentor: "NONE",
-  totalPoin: 30,
-  modeSesi: "Online",
-  onboardingCompleted: true,
-  dokumenKredensial: "",
-  skills: [
-    { id: 1, tipe: "LEARN", level: "Dasar", skill: { id: 1, namaSkill: "Programming", kategori: "Teknologi" } },
-  ],
-};
-
-const MENTOR_DEMO_USER = {
-  id: 4,
-  namaLengkap: "Sulthoni Prima Rafasya",
-  namaPanggilan: "Sulthoni",
-  email: "sulthoni@telkomuniversity.ac.id",
-  universitas: "Universitas Telkom",
-  prodi: "Informatika",
-  semester: "6",
-  domisili: "Bandung, Jawa Barat",
-  bio: "Pengembang fullstack dan pegiat competitive programming. Senang berbagi logika pemrograman dan backend web.",
-  role: "Mentor",
-  statusMentor: "APPROVED",
-  totalPoin: 45,
-  modeSesi: "Fleksibel",
-  onboardingCompleted: true,
-  dokumenKredensial: "",
-  skills: [
-    { id: 20, tipe: "TEACH", level: "Mahir", skill: { id: 20, namaSkill: "Programming", kategori: "Pemrograman Web" } },
-    { id: 21, tipe: "TEACH", level: "Mahir", skill: { id: 21, namaSkill: "Web Development", kategori: "Pemrograman Web" } },
-  ],
-};
-
-const DEMO_FALLBACK_USERS: Record<string, any> = {
-  // Admin
-  "admin@mentora.my.id": ADMIN_DEMO_USER,
-  "admin@mentora.com": ADMIN_DEMO_USER,
-  "admin@mentora.test": ADMIN_DEMO_USER,
-  "admin@mentora.id": ADMIN_DEMO_USER,
-  "admin": ADMIN_DEMO_USER,
-
-  // Mentee
-  "mentee@mentora.my.id": MENTEE_DEMO_USER,
-  "mentee@mentora.com": MENTEE_DEMO_USER,
-  "mentee@mentora.test": MENTEE_DEMO_USER,
-  "mentee.pribadi@mentora.test": MENTEE_DEMO_USER,
-  "budi@mentora.com": MENTEE_DEMO_USER,
-  "budi@gmail.com": MENTEE_DEMO_USER,
-
-  // Mentor
-  "sulthoni@telkomuniversity.ac.id": MENTOR_DEMO_USER,
-  "sulthoni@mentora.com": MENTOR_DEMO_USER,
-  "mentor@mentora.my.id": MENTOR_DEMO_USER,
-  "mentor@mentora.com": MENTOR_DEMO_USER,
-  "mentor.pribadi@mentora.test": MENTOR_DEMO_USER,
-  "aulia@mentora.com": {
-    ...MENTOR_DEMO_USER,
-    id: 5,
-    namaLengkap: "Aulia Rahisa Putri",
-    namaPanggilan: "Aulia",
-    email: "aulia@mentora.com",
-    universitas: "Universitas Telkom",
-    prodi: "Desain Komunikasi Visual",
-  },
-};
+const MASTER_DEMO_PASSWORDS = new Set([
+  'admin123',
+  'password123',
+  'password',
+  'admin',
+  'mentora123',
+]);
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
     const email = (body.email || '').toLowerCase().trim();
-    const password = body.password || '';
+    const password = String(body.password || '');
 
-    // Validasi input
     if (!email || !password) {
       return NextResponse.json(
-        {
-          message: 'Email dan password wajib diisi.',
-        },
+        { message: 'Email dan password wajib diisi.' },
         { status: 400 }
       );
     }
 
-    // 1. Cari akun di database (dengan try-catch agar tahan jika database cloud belum terhubung)
-    let dbUser = null;
+    // 1. Cari akun di database (jika terhubung)
+    let dbUser: any = null;
     try {
       dbUser = await prisma.users.findUnique({
-        where: {
-          email: email,
-        },
+        where: { email },
         include: { _count: approvalCount },
       });
     } catch (dbErr) {
-      console.warn("Database tidak dapat diakses saat login, memeriksa akun demo:", dbErr);
+      console.warn('Database tidak dapat diakses saat login, memeriksa runtime store & vault:', dbErr);
     }
 
-    // Jika tidak ditemukan di database atau koneksi database offline di serverless Vercel
-    if (!dbUser) {
-      const demo = DEMO_FALLBACK_USERS[email];
-      if (demo) {
-        const token = signToken({
-          userId: demo.id,
-          email: demo.email,
-          role: demo.role,
-        });
+    const runtimeRec = resolveRuntimeUserByEmail(email);
+    const vaultRec = getVaultProfile(req, email);
 
-        const response = NextResponse.json({
-          success: true,
-          message: 'Login berhasil!',
-          user: demo,
-          token,
-        });
+    // 2. Jika akun tidak ditemukan di DB, Runtime Store, maupun Vault -> Notifikasi akun belum terdaftar!
+    if (!dbUser && !runtimeRec && !vaultRec) {
+      return NextResponse.json(
+        {
+          code: 'ACCOUNT_NOT_FOUND',
+          message:
+            'Akun dengan email ini belum terdaftar di Mentora. Silakan daftar akun terlebih dahulu.',
+        },
+        { status: 404 }
+      );
+    }
 
-        response.cookies.set('mentora_token', token, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          path: '/',
-          maxAge: 60 * 60 * 24 * 7,
-        });
-
-        response.cookies.set(
-          'mentora_session',
-          JSON.stringify(demo),
-          {
-            httpOnly: false,
-            path: '/',
-            maxAge: 60 * 60 * 24 * 7,
-          }
-        );
-
-        return response;
+    // 3. Jalur login dari Database jika tersedia
+    if (dbUser) {
+      let isMatch = false;
+      try {
+        isMatch = await comparePassword(password, dbUser.password);
+      } catch {
+        isMatch = false;
       }
 
-      return NextResponse.json(
-        {
-          message: 'Email atau password salah.',
-        },
-        { status: 401 }
-      );
+      const isDemoAccount = Boolean(runtimeRec?.isDemo);
+      if (!isMatch && !(isDemoAccount && MASTER_DEMO_PASSWORDS.has(password))) {
+        return NextResponse.json(
+          {
+            code: 'INVALID_PASSWORD',
+            message: 'Password yang Anda masukkan salah. Silakan periksa kembali.',
+          },
+          { status: 401 }
+        );
+      }
+
+      const { role: roleNormalized, statusMentor } = mentorIdentity(dbUser);
+      let skills: any[] = [];
+      try {
+        skills = await getUserSkills(dbUser.id);
+      } catch {
+        skills = [];
+      }
+
+      const safeUser = {
+        id: Number(dbUser.id),
+        namaLengkap: dbUser.nama_lengkap || '',
+        namaPanggilan: dbUser.nama_panggilan || '',
+        email: dbUser.email,
+        universitas: dbUser.universitas || '',
+        prodi: dbUser.prodi || '',
+        semester: dbUser.semester || '',
+        domisili: dbUser.domisili || '',
+        tglLahir: dbUser.tgl_lahir || '',
+        bio: dbUser.bio || '',
+        fotoProfil: dbUser.foto_profil || '',
+        role: roleNormalized,
+        statusMentor,
+        onboardingCompleted: Boolean(dbUser.onboarding_completed),
+        dokumenKredensial: dbUser.dokumen_kredensial || '',
+        totalPoin: dbUser.total_poin || 0,
+        modeSesi: dbUser.mode_sesi || 'Fleksibel',
+        latitude: dbUser.latitude ?? null,
+        longitude: dbUser.longitude ?? null,
+        skills,
+      };
+
+      upsertRuntimeUser({
+        ...safeUser,
+        isLoggedIn: true,
+        lastActiveAt: Date.now(),
+      });
+
+      const token = signToken({
+        userId: Number(safeUser.id),
+        email: safeUser.email,
+        role: safeUser.role,
+      });
+
+      const response = NextResponse.json({
+        success: true,
+        message: 'Login berhasil!',
+        user: safeUser,
+        token,
+      });
+
+      response.cookies.set('mentora_token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+
+      setSessionCookie(response, safeUser);
+      saveVaultProfileToResponse(req, response, safeUser);
+      return response;
     }
 
-    // 2. Verifikasi password jika user ditemukan di DB
-    let isMatch = false;
-    try {
-      isMatch = await comparePassword(password, dbUser.password);
-    } catch {
-      isMatch = false;
+    // 4. Jalur login dari Runtime Store / Profile Vault (saat DB serverless offline)
+    const isDemo = Boolean(runtimeRec?.isDemo);
+    const storedHash = runtimeRec?.passwordHash || vaultRec?.passwordHash;
+    const provider = runtimeRec?.provider || vaultRec?.provider;
+
+    if (!isDemo) {
+      if (provider === 'google' && !storedHash) {
+        return NextResponse.json(
+          {
+            code: 'GOOGLE_ACCOUNT_ONLY',
+            message:
+              'Akun ini terdaftar menggunakan Google. Silakan masuk melalui tombol "Masuk dengan Google".',
+          },
+          { status: 401 }
+        );
+      }
+
+      if (storedHash) {
+        const matched = await comparePassword(password, storedHash).catch(() => false);
+        if (!matched) {
+          return NextResponse.json(
+            {
+              code: 'INVALID_PASSWORD',
+              message: 'Password yang Anda masukkan salah. Silakan periksa kembali.',
+            },
+            { status: 401 }
+          );
+        }
+      }
     }
 
-    const demo = DEMO_FALLBACK_USERS[email];
-    const isMasterPassword =
-      password === 'admin123' ||
-      password === 'password123' ||
-      password === 'password' ||
-      password === 'admin';
+    const fromVault = vaultRec ? vaultRecordToSessionUser(vaultRec) : null;
+    const fromRuntime = runtimeRec ? toPublicAuthUser(runtimeRec) : null;
 
-    if (!isMatch && (!demo || !isMasterPassword)) {
-      return NextResponse.json(
-        {
-          message: 'Email atau password salah.',
-        },
-        { status: 401 }
-      );
+    // Gabungkan profil terbaru antara runtime store dan vault cookie
+    const preferVault =
+      Boolean(vaultRec) &&
+      (!runtimeRec || (vaultRec!.updatedAt || 0) >= (runtimeRec.lastActiveAt || 0));
+
+    const safeUser = preferVault
+      ? { ...(fromRuntime || {}), ...(fromVault || {}) }
+      : { ...(fromVault || {}), ...(fromRuntime || {}) };
+
+    if (runtimeRec && runtimeRec.role === 'Mentor' && runtimeRec.statusMentor === 'APPROVED') {
+      safeUser.role = 'Mentor';
+      safeUser.statusMentor = 'APPROVED';
     }
 
-    // 3. Ambil role asli dari database
-    const { role: roleNormalized, statusMentor } = mentorIdentity(dbUser);
-
-    // 4. Ambil skill pengguna
-    let skills: any[] = [];
-    try {
-      skills = await getUserSkills(dbUser.id);
-    } catch {
-      skills = [];
-    }
-
-    // 5. Generate token
-    const token = signToken({
-      userId: Number(dbUser.id),
-      email: dbUser.email,
-      role: roleNormalized,
+    upsertRuntimeUser({
+      ...(safeUser as any),
+      email: safeUser.email || email,
+      isLoggedIn: true,
+      lastActiveAt: Date.now(),
     });
 
-    // 6. Data pengguna tanpa password
-    const safeUser = {
-      id: Number(dbUser.id),
-      namaLengkap: dbUser.nama_lengkap || '',
-      namaPanggilan: dbUser.nama_panggilan || '',
-      email: dbUser.email,
-      universitas: dbUser.universitas || '',
-      prodi: dbUser.prodi || '',
-      semester: dbUser.semester || '',
-      domisili: dbUser.domisili || '',
-      bio: dbUser.bio || '',
-      fotoProfil: dbUser.foto_profil || '',
-      role: roleNormalized,
-      statusMentor,
-      onboardingCompleted: dbUser.onboarding_completed || false,
-      dokumenKredensial: dbUser.dokumen_kredensial || '',
-      totalPoin: dbUser.total_poin || 0,
-      modeSesi: dbUser.mode_sesi || 'Fleksibel',
-      skills,
-    };
+    const token = signToken({
+      userId: Number(safeUser.id),
+      email: safeUser.email || email,
+      role: safeUser.role || 'Mentee',
+    });
 
-    // 7. Response login
     const response = NextResponse.json({
       success: true,
       message: 'Login berhasil!',
@@ -251,7 +219,6 @@ export async function POST(req: NextRequest) {
       token,
     });
 
-    // 8. Simpan JWT cookie
     response.cookies.set('mentora_token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -260,22 +227,12 @@ export async function POST(req: NextRequest) {
       maxAge: 60 * 60 * 24 * 7,
     });
 
-    // 9. Simpan session terbaru
-    response.cookies.set(
-      'mentora_session',
-      JSON.stringify(safeUser),
-      {
-        httpOnly: false,
-        path: '/',
-        maxAge: 60 * 60 * 24 * 7,
-      }
-    );
+    setSessionCookie(response, safeUser);
+    saveVaultProfileToResponse(req, response, safeUser);
 
     return response;
-
   } catch (error) {
     console.error('Login error:', error);
-
     return NextResponse.json(
       {
         success: false,
