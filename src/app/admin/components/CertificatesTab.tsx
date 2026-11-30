@@ -142,7 +142,7 @@ export default function CertificatesTab({
                 : st === "PENDING"
                   ? `Menunggu (${pendingCount})`
                   : st === "APPROVED"
-                    ? `Disetujui (${approvedCount})`
+                    ? `Terbit (${approvedCount})`
                     : `Ditolak (${rejectedCount})`;
             return (
               <button

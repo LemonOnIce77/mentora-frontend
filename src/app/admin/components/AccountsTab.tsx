@@ -73,20 +73,20 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
     const r = role.toLowerCase();
     if (r === "admin") {
       return (
-        <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
+        <span className="inline-flex items-center whitespace-nowrap rounded-full border border-primary/25 bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
           Admin
         </span>
       );
     }
     if (r === "mentor") {
       return (
-        <span className="inline-flex items-center rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
+        <span className="inline-flex items-center whitespace-nowrap rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
           Mentor
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center rounded-full border border-line bg-canvas px-2.5 py-0.5 text-xs font-semibold text-ink-secondary">
+      <span className="inline-flex items-center whitespace-nowrap rounded-full border border-line bg-canvas px-2.5 py-0.5 text-xs font-semibold text-ink-secondary">
         Mentee{statusMentor === "PENDING" ? " (calon mentor)" : ""}
       </span>
     );
@@ -103,6 +103,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
             id={`coin-input-${acc.id}`}
             type="number"
             min={0}
+            autoFocus
             value={coinDraft}
             onChange={(e) => setCoinDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -120,7 +121,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
             disabled={savingId === acc.id}
             onClick={() => void commitEditCoin(acc.id)}
             aria-label={`Simpan EduPoints ${acc.namaLengkap}`}
-            className="grid size-9 place-items-center rounded-lg bg-success text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+            className="grid size-9 shrink-0 place-items-center rounded-lg bg-success text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
           >
             <Check aria-hidden="true" className="size-4" />
           </button>
@@ -128,7 +129,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
             type="button"
             onClick={() => setEditingId(null)}
             aria-label="Batal ubah EduPoints"
-            className="grid size-9 place-items-center rounded-lg border border-line bg-surface text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
+            className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-surface text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
@@ -137,15 +138,15 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
     }
 
     return (
-      <div className="flex items-center gap-2">
-        <span className="inline-flex items-center rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-bold text-amber-800 tabular-nums">
+      <div className="flex items-center gap-2 whitespace-nowrap">
+        <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-bold text-amber-800 tabular-nums">
           {acc.totalPoin} pts
         </span>
         <button
           type="button"
           onClick={() => startEditCoin(acc)}
           aria-label={`Ubah EduPoints untuk ${acc.namaLengkap}`}
-          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-secondary transition-colors hover:border-primary hover:text-primary"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-secondary transition-colors hover:border-primary hover:text-primary"
         >
           <Edit3 aria-hidden="true" className="size-3.5" />
           <span>Ubah</span>
@@ -352,9 +353,9 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
                       </div>
                     </div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-5 py-3.5 whitespace-nowrap">
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                         acc.isLoggedIn
                           ? "border-success/25 bg-success-tint text-success"
                           : "border-line bg-canvas text-ink-muted"
@@ -362,7 +363,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
                     >
                       <span
                         aria-hidden="true"
-                        className={`size-1.5 rounded-full ${
+                        className={`size-1.5 shrink-0 rounded-full ${
                           acc.isLoggedIn ? "bg-success" : "bg-ink-muted"
                         }`}
                       />
