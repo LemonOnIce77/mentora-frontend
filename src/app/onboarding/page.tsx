@@ -10,6 +10,7 @@ import { logoutTo } from "@/lib/logout";
 import { Camera, Info, Lightbulb, Loader2, MapPin } from "lucide-react";
 import { ArrowRight, ArrowLeft, Check, CheckCircle2, Upload, Plus } from "@/components/animated-icons";
 import ShopeeLocationModal from "@/components/ShopeeLocationModal";
+import BirthDatePicker from "@/components/BirthDatePicker";
 
 const PRESET_SKILLS = [
   "UI/UX Design",
@@ -49,6 +50,7 @@ export default function OnboardingPage() {
   const [longitude, setLongitude] = useState<number | null>(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [tglLahir, setTglLahir] = useState("");
+  const [tglLahirError, setTglLahirError] = useState("");
   const [bio, setBio] = useState("");
   const [fotoProfil, setFotoProfil] = useState<string>("");
 
@@ -154,6 +156,12 @@ export default function OnboardingPage() {
   const handleStep1Submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (leaving || loading) return;
+    if (!tglLahir.trim()) {
+      setTglLahirError("Pilih tanggal lahir terlebih dahulu dari kalender.");
+      document.getElementById("onboarding-birth-date")?.focus();
+      return;
+    }
+    setTglLahirError("");
     setLoading(true);
     try {
       const res = await fetch("/api/profile/onboarding/step1", {
@@ -528,16 +536,20 @@ export default function OnboardingPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-ink-secondary mb-1">
+                  <label
+                    htmlFor="onboarding-birth-date"
+                    className="block text-xs font-bold text-ink-secondary mb-1"
+                  >
                     Tanggal Lahir <span className="text-danger">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <BirthDatePicker
+                    id="onboarding-birth-date"
                     value={tglLahir}
-                    onChange={(e) => setTglLahir(e.target.value)}
-                    placeholder="mis. 14 Agustus 2003"
-                    required
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-line text-sm focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
+                    onChange={(isoDate) => {
+                      setTglLahir(isoDate);
+                      if (isoDate) setTglLahirError("");
+                    }}
+                    error={tglLahirError}
                   />
                 </div>
 
