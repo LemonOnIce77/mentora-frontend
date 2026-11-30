@@ -31,6 +31,7 @@ export type Submission = {
 
 export type Mentor = {
   id: string;
+  numericId?: number;
   name: string;
   initials: string;
   tone: string;

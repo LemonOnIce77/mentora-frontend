@@ -6,12 +6,8 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
-  GraduationCap,
   Inbox,
-  MapPin,
-  Quote,
   Search,
-  Sparkles,
   XCircle,
 } from "lucide-react";
 import type { Submission, SubmissionStatus } from "./adminData";
@@ -25,30 +21,27 @@ type Props = {
 type FilterKey = "all" | SubmissionStatus;
 
 const FILTERS: { key: FilterKey; label: string }[] = [
-  { key: "all", label: "Semua Pengajuan" },
-  { key: "pending", label: "Menunggu Verifikasi" },
-  { key: "approved", label: "Telah Disetujui" },
+  { key: "all", label: "Semua" },
+  { key: "pending", label: "Menunggu" },
+  { key: "approved", label: "Disetujui" },
   { key: "rejected", label: "Ditolak" },
 ];
 
-const STATUS: Record<
+const STATUS_STYLE: Record<
   SubmissionStatus,
-  { label: string; className: string; dot: string }
+  { label: string; badgeClass: string }
 > = {
   pending: {
-    label: "Menunggu Verifikasi",
-    className: "border-warning-soft bg-warning-tint text-warning-accent",
-    dot: "bg-warning-accent",
+    label: "Menunggu tinjauan",
+    badgeClass: "border-warning-soft bg-warning-tint text-amber-800",
   },
   approved: {
-    label: "Telah Disetujui",
-    className: "border-success/25 bg-success-soft text-success",
-    dot: "bg-success",
+    label: "Disetujui",
+    badgeClass: "border-success/25 bg-success-soft text-success",
   },
   rejected: {
     label: "Ditolak",
-    className: "border-danger-soft bg-danger-tint text-danger",
-    dot: "bg-danger",
+    badgeClass: "border-danger-soft bg-danger-tint text-danger",
   },
 };
 
@@ -76,7 +69,7 @@ export default function VerificationTab({
       const matchStatus = filter === "all" || s.status === filter;
       const matchQuery =
         q.length === 0 ||
-        [s.name, s.university, s.program, s.city, ...s.skills]
+        [s.name, s.email, s.university, s.program, s.city, ...s.skills]
           .join(" ")
           .toLowerCase()
           .includes(q);
@@ -84,64 +77,49 @@ export default function VerificationTab({
     });
   }, [submissions, filter, query]);
 
-  return (
-    <section
-      role="tabpanel"
-      data-jiro-section="verification"
-      data-jiro-label="Tab Verifikasi Calon Mentor"
-      className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
-    >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
-            Pusat Verifikasi Mentor
-          </h2>
-          <p className="max-w-2xl text-sm text-ink-secondary">
-            Tinjau kredensial akademik dan rekam jejak mengajar setiap calon
-            mentor sebelum menyetujui perubahan perannya.
-          </p>
-        </div>
-        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-warning-soft bg-warning-tint px-3.5 py-1.5 text-xs font-bold text-warning-accent">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-warning-accent opacity-60" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-warning-accent" />
-          </span>
-          {counts.pending} pengajuan menunggu tindakan
-        </span>
-      </div>
+  const hasFilter = filter !== "all" || query.trim().length > 0;
 
+  return (
+    <div className="space-y-5">
       {/* Toolbar Filter & Pencarian */}
-      <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4 shadow-soft-card lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div
+          role="group"
+          aria-label="Filter status pengajuan mentor"
+          className="inline-flex flex-wrap rounded-lg border border-line bg-canvas p-1"
+        >
           {FILTERS.map((f) => {
             const active = filter === f.key;
             return (
               <button
                 key={f.key}
                 type="button"
-                onClick={() => setFilter(f.key)}
                 aria-pressed={active}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
+                onClick={() => setFilter(f.key)}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
                   active
-                    ? "border-primary bg-primary text-white shadow-sm"
-                    : "border-line bg-surface text-ink-secondary hover:bg-canvas hover:text-ink"
+                    ? "bg-primary text-white"
+                    : "text-ink-secondary hover:text-ink"
                 }`}
               >
                 <span>{f.label}</span>
                 <span
-                  className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold ${
-                    active ? "bg-white/20 text-white" : "bg-canvas text-ink-muted"
+                  className={`tabular-nums ${
+                    active ? "text-white/90" : "text-ink-muted"
                   }`}
                 >
-                  {counts[f.key]}
+                  ({counts[f.key]})
                 </span>
               </button>
             );
           })}
         </div>
 
-        <div className="relative lg:w-80">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+        <div className="relative w-full lg:w-80">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
+          />
           <label htmlFor="cari-pengajuan" className="sr-only">
             Cari pengajuan calon mentor
           </label>
@@ -150,217 +128,227 @@ export default function VerificationTab({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari calon mentor, kampus, atau skill..."
-            className="w-full rounded-xl border border-line bg-canvas py-2.5 pr-3.5 pl-10 text-xs font-medium text-ink outline-none transition placeholder:text-ink-muted focus:border-primary focus:bg-surface sm:text-sm"
+            placeholder="Cari nama, kampus, atau keahlian..."
+            className="min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
         </div>
       </div>
 
       {/* Daftar Pengajuan */}
-      <div className="mt-6 flex flex-col gap-5">
+      <div className="space-y-4">
         {filtered.map((s) => {
-          const status = STATUS[s.status] || STATUS.pending;
+          const status = STATUS_STYLE[s.status] || STATUS_STYLE.pending;
           return (
             <article
               key={s.id}
-              className="overflow-hidden rounded-2xl border border-line bg-surface shadow-soft-card transition hover:shadow-cloud"
+              className="overflow-hidden rounded-xl border border-line bg-surface"
             >
-              <div className="grid gap-0 lg:grid-cols-[300px_1fr]">
-                {/* Kolom Identitas */}
-                <div className="border-b border-line bg-canvas/40 p-5 sm:p-6 lg:border-r lg:border-b-0">
-                  <div className="flex items-center gap-3.5">
-                    <span className="relative shrink-0">
-                      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft text-primary text-lg font-extrabold border border-primary/20">
-                        {s.initials}
-                      </span>
-                      <span
-                        className={`absolute -right-1 -bottom-1 h-3.5 w-3.5 rounded-full border-2 border-surface ${status.dot}`}
-                      />
+              <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)]">
+                {/* Identitas Pemohon */}
+                <div className="border-b border-line bg-canvas/60 p-5 lg:border-r lg:border-b-0">
+                  <div className="flex items-start gap-3">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-extrabold text-primary">
+                      {s.initials}
                     </span>
                     <div className="min-w-0">
-                      <h3 className="text-base font-extrabold text-ink truncate">
+                      <h2 className="truncate text-base font-bold text-ink">
                         {s.name}
-                      </h3>
-                      <p className="text-xs text-ink-muted truncate">
+                      </h2>
+                      <p className="truncate text-xs text-ink-muted">
                         {s.email}
                       </p>
                     </div>
                   </div>
 
-                  <span
-                    className={`mt-4 inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${status.className}`}
-                  >
-                    {status.label}
-                  </span>
+                  <div className="mt-3.5">
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${status.badgeClass}`}
+                    >
+                      {status.label}
+                    </span>
+                  </div>
 
-                  <dl className="mt-5 flex flex-col gap-3 border-t border-line pt-4 text-xs">
-                    <div className="flex items-start gap-2.5">
-                      <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      <div className="min-w-0">
-                        <dt className="text-[10px] font-bold tracking-wider text-ink-muted uppercase">
-                          Asal Kampus
-                        </dt>
-                        <dd className="font-bold text-ink">
-                          {s.university}
-                        </dd>
-                        <dd className="text-ink-muted">
-                          {s.program} · {s.semester}
-                        </dd>
-                      </div>
+                  <dl className="mt-4 space-y-2.5 border-t border-line pt-4 text-xs">
+                    <div>
+                      <dt className="font-semibold text-ink-muted">
+                        Asal kampus
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {s.university}
+                      </dd>
+                      <dd className="text-ink-secondary">
+                        {s.program} · {s.semester}
+                      </dd>
                     </div>
-                    <div className="flex items-start gap-2.5">
-                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      <div>
-                        <dt className="text-[10px] font-bold tracking-wider text-ink-muted uppercase">
-                          Domisili
-                        </dt>
-                        <dd className="font-bold text-ink">
-                          {s.city}
-                        </dd>
-                      </div>
+                    <div>
+                      <dt className="font-semibold text-ink-muted">Domisili</dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {s.city}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold text-ink-muted">
+                        Kode &amp; waktu masuk
+                      </dt>
+                      <dd className="mt-0.5 text-ink-secondary tabular-nums">
+                        {s.id} · {s.submittedAt}
+                      </dd>
                     </div>
                   </dl>
-
-                  <p className="mt-4 text-[11px] font-medium text-ink-muted">
-                    {s.id} · Diajukan {s.submittedAt}
-                  </p>
                 </div>
 
-                {/* Kolom Detail */}
-                <div className="flex flex-col gap-4 p-5 sm:p-6">
-                  <div>
-                    <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-ink-muted uppercase">
-                      <Sparkles className="h-3.5 w-3.5 text-primary" />
-                      Keahlian yang Ditawarkan
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {s.skills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="rounded-lg border border-primary/20 bg-primary-soft px-3 py-1 text-xs font-bold text-primary"
-                        >
-                          {skill}
-                        </span>
-                      ))}
+                {/* Detail Verifikasi */}
+                <div className="flex flex-col justify-between p-5 space-y-5">
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="text-xs font-semibold text-ink-muted">
+                        Keahlian yang diajukan untuk diajar
+                      </h3>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {s.skills.length > 0 ? (
+                          s.skills.map((skill) => (
+                            <span
+                              key={skill}
+                              className="rounded-lg border border-line bg-canvas px-2.5 py-1 text-xs font-semibold text-ink"
+                            >
+                              {skill}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-xs text-ink-muted">
+                            Belum mencantumkan keahlian.
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  <div>
-                    <p className="text-[11px] font-bold tracking-wider text-ink-muted uppercase">
-                      Pengalaman Mengajar / Asistensi
-                    </p>
-                    <blockquote className="mt-2 flex gap-3 rounded-xl border-l-4 border-primary/40 bg-canvas p-3.5 text-xs sm:text-sm text-ink-secondary leading-relaxed">
-                      <Quote className="h-4 w-4 shrink-0 text-primary opacity-60" />
-                      <p className="italic">
+                    <div>
+                      <h3 className="text-xs font-semibold text-ink-muted">
+                        Pengalaman mengajar atau asistensi
+                      </h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
                         {s.experience}
                       </p>
-                    </blockquote>
-                  </div>
-
-                  <div className="flex flex-col gap-3 rounded-xl border border-line bg-canvas p-3.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface border border-line text-primary">
-                        <FileText className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 leading-tight">
-                        <span className="block text-[10px] font-bold tracking-wider text-ink-muted uppercase">
-                          Dokumen Kredensial
-                        </span>
-                        <span className="mt-0.5 block truncate text-xs sm:text-sm font-bold text-ink">
-                          {s.documentName}
-                        </span>
-                      </span>
                     </div>
-                    {s.documentUrl ? (
-                      <a
-                        href={s.documentUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-bold text-primary shadow-2xs transition hover:bg-canvas"
-                      >
-                        <span>Lihat Dokumen</span>
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    ) : (
-                      <span className="text-xs text-ink-muted italic">
-                        Dokumen belum terlampir
-                      </span>
+
+                    <div className="flex flex-col gap-3 rounded-lg border border-line bg-canvas px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <FileText
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-primary"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-ink-muted">
+                            Berkas kredensial
+                          </p>
+                          <p className="truncate text-sm font-semibold text-ink">
+                            {s.documentName}
+                          </p>
+                        </div>
+                      </div>
+                      {s.documentUrl && s.documentUrl !== "#" ? (
+                        <a
+                          href={s.documentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-400/80 bg-surface px-3.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft"
+                        >
+                          <span>Buka berkas</span>
+                          <ExternalLink aria-hidden="true" className="size-3.5" />
+                        </a>
+                      ) : (
+                        <span className="text-xs text-ink-muted">
+                          Berkas belum terlampir
+                        </span>
+                      )}
+                    </div>
+
+                    {s.status === "rejected" && s.rejectionReason && (
+                      <div className="rounded-lg border border-danger-soft bg-danger-tint px-4 py-3 text-xs text-danger">
+                        <p className="font-bold">Catatan penolakan admin</p>
+                        <p className="mt-1 leading-relaxed">
+                          {s.rejectionReason}
+                        </p>
+                      </div>
                     )}
                   </div>
 
-                  {s.status === "rejected" && s.rejectionReason && (
-                    <div className="rounded-xl border border-danger-soft bg-danger-tint p-3.5 text-xs text-danger">
-                      <p className="font-bold uppercase tracking-wider text-[10px]">
-                        Catatan Penolakan Admin:
-                      </p>
-                      <p className="mt-1 leading-relaxed">
-                        {s.rejectionReason}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
+                  {/* Baris Aksi */}
+                  <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    {s.status === "pending" && (
+                      <>
+                        <p className="text-xs text-ink-muted">
+                          Periksa keaslian transkrip atau portofolio sebelum menyetujui.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onReject(s)}
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-danger-soft bg-danger-tint px-4 text-xs font-bold text-danger transition-colors hover:bg-danger-soft"
+                          >
+                            <XCircle aria-hidden="true" className="size-4" />
+                            <span>Tolak</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onApprove(s)}
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-xs font-bold text-white transition-colors hover:bg-emerald-800"
+                          >
+                            <Check aria-hidden="true" className="size-4" strokeWidth={2.5} />
+                            <span>Setujui menjadi mentor</span>
+                          </button>
+                        </div>
+                      </>
+                    )}
 
-              {/* Footer Aksi */}
-              <div className="border-t border-line bg-canvas/40 px-5 py-3.5 sm:px-6">
-                {s.status === "pending" && (
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-xs text-ink-muted">
-                      Pastikan dokumen nilai dan identitas telah diverifikasi keabsahannya.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => onReject(s)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-danger-soft bg-danger-tint px-4 py-2 text-xs font-bold text-danger transition hover:bg-danger-soft"
-                      >
-                        <XCircle className="h-4 w-4" />
-                        <span>Tolak</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onApprove(s)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-success px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800"
-                      >
-                        <Check className="h-4 w-4" strokeWidth={3} />
-                        <span>Setujui Jadi Mentor</span>
-                      </button>
-                    </div>
+                    {s.status === "approved" && (
+                      <p className="inline-flex items-center gap-2 text-xs font-semibold text-success">
+                        <CheckCircle2 aria-hidden="true" className="size-4" />
+                        <span>Pengajuan disetujui dan akun mentor aktif.</span>
+                      </p>
+                    )}
+
+                    {s.status === "rejected" && (
+                      <p className="inline-flex items-center gap-2 text-xs font-semibold text-danger">
+                        <XCircle aria-hidden="true" className="size-4" />
+                        <span>Pengajuan ini telah ditolak.</span>
+                      </p>
+                    )}
                   </div>
-                )}
-
-                {s.status === "approved" && (
-                  <p className="flex items-center gap-2 text-xs font-bold text-success">
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>✓ Telah Disetujui &amp; Status Mentor Aktif</span>
-                  </p>
-                )}
-
-                {s.status === "rejected" && (
-                  <p className="flex items-center gap-2 text-xs font-bold text-danger">
-                    <XCircle className="h-4 w-4" />
-                    <span>✕ Pengajuan Ditolak</span>
-                  </p>
-                )}
+                </div>
               </div>
             </article>
           );
         })}
 
         {filtered.length === 0 && (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface p-12 text-center shadow-soft-card">
-            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-canvas text-ink-muted">
-              <Inbox className="h-6 w-6" />
-            </span>
-            <p className="mt-3 text-sm font-extrabold text-ink sm:text-base">
-              Tidak ada pengajuan yang sesuai
+          <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-surface px-6 py-12 text-center">
+            <Inbox aria-hidden="true" className="size-8 text-ink-muted" />
+            <p className="mt-3 text-sm font-bold text-ink">
+              {hasFilter
+                ? "Tidak ada pengajuan yang sesuai filter"
+                : "Belum ada pengajuan mentor masuk"}
             </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Coba sesuaikan kata kunci pencarian atau ubah filter status di atas.
+            <p className="mt-1 max-w-sm text-xs text-ink-secondary">
+              {hasFilter
+                ? "Ubah filter status atau bersihkan kata kunci pencarian untuk melihat daftar pengajuan lainnya."
+                : "Saat mahasiswa mengajukan diri menjadi mentor, berkasnya akan muncul otomatis di daftar ini."}
             </p>
+            {hasFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter("all");
+                  setQuery("");
+                }}
+                className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+              >
+                Reset filter
+              </button>
+            )}
           </div>
         )}
       </div>
-    </section>
+    </div>
   );
 }

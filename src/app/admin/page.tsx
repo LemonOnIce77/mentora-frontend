@@ -1,47 +1,48 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import Image from 'next/image';
-import { Loader2, ShieldAlert } from 'lucide-react';
-import AdminNavbar from './components/AdminNavbar';
-import AdminHero from './components/AdminHero';
-import AdminTabs from './components/AdminTabs';
-import OverviewTab from './components/OverviewTab';
-import AccountsTab, { type AdminAccountItem } from './components/AccountsTab';
-import VerificationTab from './components/VerificationTab';
-import MentorsTab from './components/MentorsTab';
-import SchedulesTab from './components/SchedulesTab';
-import SkillsTab, { type ManagedSkillItem } from './components/SkillsTab';
-import CertificatesTab, { type CertificateRequestItem } from './components/CertificatesTab';
-import ConfirmModal from './components/ConfirmModal';
-import ToastStack from './components/ToastStack';
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Loader2, ShieldAlert } from "lucide-react";
+import AdminSidebar, { ADMIN_TAB_META } from "./components/AdminSidebar";
+import AdminNavbar from "./components/AdminNavbar";
+import OverviewTab from "./components/OverviewTab";
+import AccountsTab, { type AdminAccountItem } from "./components/AccountsTab";
+import VerificationTab from "./components/VerificationTab";
+import MentorsTab from "./components/MentorsTab";
+import SchedulesTab from "./components/SchedulesTab";
+import SkillsTab, { type ManagedSkillItem } from "./components/SkillsTab";
+import CertificatesTab, {
+  type CertificateRequestItem,
+} from "./components/CertificatesTab";
+import ConfirmModal from "./components/ConfirmModal";
+import ToastStack from "./components/ToastStack";
 import {
   initialSubmissions,
   mentors as defaultMentors,
-  TOTAL_SUBMISSIONS,
-  BASE_ACTIVE_MENTORS,
   getInitials,
   type Submission,
   type Mentor,
   type TabKey,
   type ToastItem,
-} from './components/adminData';
+} from "./components/adminData";
 import {
   AvailabilitySlot,
   BookedSessionRecord,
   generateDefaultAvailabilitySlots,
   loadStoredAvailabilitySlots,
   loadStoredBookedSessions,
-} from '@/lib/mentor-schedules';
+} from "@/lib/mentor-schedules";
 
-const CALM_AVATAR = 'bg-primary-soft text-primary border border-primary/20';
+const CALM_AVATAR = "bg-primary-soft text-primary border border-primary/20";
 
 export default function AdminPage() {
   const router = useRouter();
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
 
-  // Auth & role protection
-  const [authStatus, setAuthStatus] = useState<'checking' | 'authorized' | 'unauthorized'>('checking');
+  // Auth & shell state
+  const [authStatus, setAuthStatus] = useState<
+    "checking" | "authorized" | "unauthorized"
+  >("checking");
   const [adminUser, setAdminUser] = useState<{
     namaLengkap?: string;
     namaPanggilan?: string;
@@ -49,36 +50,33 @@ export default function AdminPage() {
     role?: string;
     fotoProfil?: string;
   } | null>(null);
-  const [tab, setTab] = useState<TabKey>('overview');
+  const [tab, setTab] = useState<TabKey>("overview");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const handleLogout = async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-      window.location.replace('/auth?tab=masuk');
-    } catch {
-      window.location.replace('/auth?tab=masuk');
-    }
-  };
-
-  // Data states
+  // Data state
   const [submissions, setSubmissions] = useState<Submission[]>(initialSubmissions);
   const [mentorsList, setMentorsList] = useState<Mentor[]>(defaultMentors);
   const [accountsList, setAccountsList] = useState<AdminAccountItem[]>([]);
   const [scheduleSlots, setScheduleSlots] = useState<AvailabilitySlot[]>([]);
   const [bookedSessions, setBookedSessions] = useState<BookedSessionRecord[]>([]);
   const [skillsList, setSkillsList] = useState<ManagedSkillItem[]>([]);
-  const [certificatesList, setCertificatesList] = useState<CertificateRequestItem[]>([]);
+  const [certificatesList, setCertificatesList] = useState<
+    CertificateRequestItem[]
+  >([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [lastSyncedLabel, setLastSyncedLabel] = useState("baru saja");
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Modal & Toast states
+  // Modal & Toast state
   const [confirm, setConfirm] = useState<{
-    action: 'approve' | 'reject';
+    action: "approve" | "reject";
     submission: Submission;
   } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
+  const pushToast = useCallback((toast: Omit<ToastItem, "id">) => {
     const id = Math.random().toString(36).slice(2);
     setToasts((prev) => [...prev, { ...toast, id }]);
     window.setTimeout(() => {
@@ -86,17 +84,37 @@ export default function AdminPage() {
     }, 4200);
   }, []);
 
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } finally {
+      window.location.replace("/auth?tab=masuk");
+    }
+  };
+
   const fetchAdminData = useCallback(async () => {
     setIsRefreshing(true);
+    setLoadError("");
     try {
-      const [appRes, mentorRes, usersRes, skillsRes, certsRes, schedRes, sessionsRes] = await Promise.all([
-        fetch('/api/admin/applications', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/mentor/list', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/admin/users', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/admin/skills', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/admin/certificates', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/schedules', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/sessions', { cache: 'no-store' }).catch(() => null),
+      const [
+        appRes,
+        mentorRes,
+        usersRes,
+        skillsRes,
+        certsRes,
+        schedRes,
+        sessionsRes,
+      ] = await Promise.all([
+        fetch("/api/admin/applications", { cache: "no-store" }).catch(() => null),
+        fetch("/api/mentor/list", { cache: "no-store" }).catch(() => null),
+        fetch("/api/admin/users", { cache: "no-store" }).catch(() => null),
+        fetch("/api/admin/skills", { cache: "no-store" }).catch(() => null),
+        fetch("/api/admin/certificates", { cache: "no-store" }).catch(() => null),
+        fetch("/api/schedules", { cache: "no-store" }).catch(() => null),
+        fetch("/api/sessions", { cache: "no-store" }).catch(() => null),
       ]);
 
       // 1. Pengajuan Mentor
@@ -105,49 +123,56 @@ export default function AdminPage() {
         const realApps = appData.applications || [];
         if (realApps.length > 0) {
           const mapped: Submission[] = realApps.map((item: any, idx: number) => {
-            const name = item.user?.namaLengkap || 'Calon Mentor';
-            const rawStatus = (item.status || 'PENDING').toUpperCase();
+            const name = item.user?.namaLengkap || "Calon Mentor";
+            const rawStatus = (item.status || "PENDING").toUpperCase();
             const status =
-              rawStatus === 'APPROVED'
-                ? 'approved'
-                : rawStatus === 'REJECTED'
-                  ? 'rejected'
-                  : 'pending';
+              rawStatus === "APPROVED"
+                ? "approved"
+                : rawStatus === "REJECTED"
+                  ? "rejected"
+                  : "pending";
 
             return {
               id: `SUB-${1000 + (item.id || idx)}`,
               realId: item.id,
               name,
-              email: item.user?.email || '-',
+              email: item.user?.email || "-",
               initials: getInitials(name),
               tone: CALM_AVATAR,
-              university: item.user?.universitas || 'Universitas Mitra',
-              program: item.user?.prodi || 'Mahasiswa Aktif',
-              semester: item.user?.semester ? `Semester ${item.user.semester}` : 'Semester Aktif',
-              city: item.user?.domisili || 'Indonesia',
-              skills: (item.skillsOffered || '')
-                .split(',')
+              university: item.user?.universitas || "Universitas Mitra",
+              program: item.user?.prodi || "Mahasiswa Aktif",
+              semester: item.user?.semester
+                ? `Semester ${item.user.semester}`
+                : "Semester Aktif",
+              city: item.user?.domisili || "Indonesia",
+              skills: (item.skillsOffered || "")
+                .split(",")
                 .map((s: string) => s.trim())
                 .filter(Boolean),
-              experience: item.pengalamanMengajar || 'Pengalaman mengajar dan membimbing sesama mahasiswa.',
-              documentName: item.dokumenNama || 'Dokumen_Kredensial.pdf',
-              documentUrl: item.dokumenUrl || '#',
+              experience:
+                item.pengalamanMengajar ||
+                "Pengalaman mengajar dan membimbing sesama mahasiswa.",
+              documentName: item.dokumenNama || "Dokumen_Kredensial.pdf",
+              documentUrl: item.dokumenUrl || "#",
               status,
               rejectionReason: item.catatanAdmin || undefined,
               submittedAt: item.createdAt
-                ? new Date(item.createdAt).toLocaleDateString('id-ID', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
+                ? new Date(item.createdAt).toLocaleDateString("id-ID", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
                   })
-                : 'Baru saja',
+                : "Baru saja",
             };
           });
 
           const merged = [
             ...mapped,
             ...initialSubmissions.filter(
-              (demo) => !mapped.some((m) => m.email.toLowerCase() === demo.email.toLowerCase())
+              (demo) =>
+                !mapped.some(
+                  (m) => m.email.toLowerCase() === demo.email.toLowerCase(),
+                ),
             ),
           ];
           setSubmissions(merged);
@@ -159,28 +184,33 @@ export default function AdminPage() {
         const mentorData = await mentorRes.json();
         const realMentors = mentorData.mentors || [];
         if (realMentors.length > 0) {
-          const mappedMentors: Mentor[] = realMentors.map((m: any, idx: number) => {
-            const name = m.namaLengkap || 'Mentor Mentora';
-            return {
-              id: `MTR-${200 + (m.id || idx)}`,
-              name,
-              initials: getInitials(name),
-              tone: CALM_AVATAR,
-              program: m.prodi || 'Informatika',
-              university: m.universitas || 'Universitas Mitra',
-              city: m.domisili || 'Bandung',
-              mode: m.modeSesi === 'Offline' ? 'Tatap Muka' : 'Online',
-              skills: (m.skills || [])
-                .map((s: any) => s.skill?.namaSkill || s.namaSkill)
-                .filter(Boolean),
-              eduPoints: m.totalPoin || 0,
-            };
-          });
+          const mappedMentors: Mentor[] = realMentors.map(
+            (m: any, idx: number) => {
+              const name = m.namaLengkap || "Mentor Mentora";
+              return {
+                id: `MTR-${200 + (m.id || idx)}`,
+                numericId: Number.isFinite(Number(m.id))
+                  ? Number(m.id)
+                  : undefined,
+                name,
+                initials: getInitials(name),
+                tone: CALM_AVATAR,
+                program: m.prodi || "Informatika",
+                university: m.universitas || "Universitas Mitra",
+                city: m.domisili || "Bandung",
+                mode: m.modeSesi === "Offline" ? "Tatap Muka" : "Online",
+                skills: (m.skills || [])
+                  .map((s: any) => s.skill?.namaSkill || s.namaSkill)
+                  .filter(Boolean),
+                eduPoints: m.totalPoin || 0,
+              };
+            },
+          );
           setMentorsList(mappedMentors);
         }
       }
 
-      // 3. Akun Pengguna, Status Login & Koin
+      // 3. Akun Pengguna & Koin
       if (usersRes && usersRes.ok) {
         const uData = await usersRes.json();
         if (Array.isArray(uData.users)) {
@@ -196,7 +226,7 @@ export default function AdminPage() {
         }
       }
 
-      // 5. Pengajuan Sertifikat
+      // 5. Sertifikat
       if (certsRes && certsRes.ok) {
         const cData = await certsRes.json();
         if (Array.isArray(cData.certificates)) {
@@ -204,7 +234,7 @@ export default function AdminPage() {
         }
       }
 
-      // 6. Jadwal Mentor (gabungan API + localStorage + default)
+      // 6. Jadwal & Sesi
       const localSlots = loadStoredAvailabilitySlots();
       const localBookings = loadStoredBookedSessions();
       let serverBookings: BookedSessionRecord[] = [];
@@ -234,61 +264,53 @@ export default function AdminPage() {
           `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
         ),
       );
+
+      setLastSyncedLabel(
+        new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }) + " WIB",
+      );
     } catch (error) {
-      console.error('Gagal menyinkronkan data admin:', error);
-      pushToast({
-        tone: 'danger',
-        title: 'Sinkronisasi Terkendala',
-        message: 'Menggunakan data cadangan sementara karena kendala jaringan.',
-      });
+      console.error("Gagal menyinkronkan data admin:", error);
+      setLoadError(
+        "Sebagian data server belum dapat dimuat. Klik Muat ulang untuk mencoba kembali.",
+      );
     } finally {
       setIsRefreshing(false);
     }
-  }, [pushToast]);
+  }, []);
 
   // Auth Guard
   useEffect(() => {
     const verifyAdminAccess = async () => {
       try {
-        const res = await fetch('/api/auth/me');
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
         if (!res.ok) {
-          const sessionData = typeof window !== 'undefined' ? localStorage.getItem('user_session') : null;
-          if (sessionData) {
-            try {
-              const localUser = JSON.parse(sessionData);
-              if (localUser && (localUser.role === 'Admin' || localUser.role?.toLowerCase() === 'admin')) {
-                setAdminUser(localUser);
-                setAuthStatus('authorized');
-                await fetchAdminData();
-                return;
-              }
-            } catch {}
-          }
-          router.replace('/auth');
+          router.replace("/auth?tab=masuk");
           return;
         }
-
         const data = await res.json();
         const currentUser = data.user;
 
-        if (!currentUser || (currentUser.role !== 'Admin' && currentUser.role?.toLowerCase() !== 'admin')) {
-          setAuthStatus('unauthorized');
-          setTimeout(() => {
-            router.replace('/dashboard');
+        if (!currentUser || (currentUser.role || "").toLowerCase() !== "admin") {
+          setAuthStatus("unauthorized");
+          window.setTimeout(() => {
+            router.replace("/dashboard");
           }, 1800);
           return;
         }
 
         setAdminUser(currentUser);
-        setAuthStatus('authorized');
+        setAuthStatus("authorized");
         await fetchAdminData();
       } catch (error) {
-        console.error('Gagal memverifikasi hak akses admin:', error);
-        router.replace('/auth');
+        console.error("Gagal memverifikasi hak akses admin:", error);
+        router.replace("/auth?tab=masuk");
       }
     };
 
-    verifyAdminAccess();
+    void verifyAdminAccess();
   }, [router, fetchAdminData]);
 
   // Review Pengajuan Mentor
@@ -300,11 +322,11 @@ export default function AdminPage() {
     try {
       if (submission.realId) {
         await fetch(`/api/admin/applications/${submission.realId}/review`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            action: action === 'approve' ? 'APPROVE' : 'REJECT',
-            catatanAdmin: reason || '',
+            action: action === "approve" ? "APPROVE" : "REJECT",
+            catatanAdmin: reason || "",
           }),
         }).catch(() => {});
       }
@@ -314,14 +336,14 @@ export default function AdminPage() {
           item.id === submission.id
             ? {
                 ...item,
-                status: action === 'approve' ? 'approved' : 'rejected',
-                rejectionReason: action === 'reject' ? reason : undefined,
+                status: action === "approve" ? "approved" : "rejected",
+                rejectionReason: action === "reject" ? reason : undefined,
               }
-            : item
-        )
+            : item,
+        ),
       );
 
-      if (action === 'approve') {
+      if (action === "approve") {
         const newMentor: Mentor = {
           id: `MTR-${210 + mentorsList.length}`,
           name: submission.name,
@@ -330,22 +352,22 @@ export default function AdminPage() {
           program: submission.program,
           university: submission.university,
           city: submission.city,
-          mode: 'Online',
+          mode: "Online",
           skills: submission.skills,
           eduPoints: 50,
         };
         setMentorsList((prev) => [newMentor, ...prev]);
 
         pushToast({
-          tone: 'success',
-          title: 'Calon Mentor Disetujui',
-          message: `${submission.name} kini resmi menjadi mentor aktif dan tampil di direktori Mentora.`,
+          tone: "success",
+          title: "Mentor disetujui",
+          message: `${submission.name} kini aktif sebagai mentor di direktori Mentora.`,
         });
       } else {
         pushToast({
-          tone: 'danger',
-          title: 'Pengajuan Ditolak',
-          message: `Pengajuan ${submission.name} telah ditolak beserta catatan evaluasi.`,
+          tone: "danger",
+          title: "Pengajuan ditolak",
+          message: `Pengajuan ${submission.name} telah ditolak dengan catatan evaluasi.`,
         });
       }
     } finally {
@@ -354,11 +376,11 @@ export default function AdminPage() {
     }
   };
 
-  // Update Koin (EduPoints) akun
+  // Update EduPoints akun
   const handleUpdateCoins = async (userId: number, totalPoin: number) => {
-    const res = await fetch('/api/admin/users', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+    const res = await fetch("/api/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, totalPoin }),
     });
     if (res.ok) {
@@ -366,18 +388,22 @@ export default function AdminPage() {
         prev.map((a) => (a.id === userId ? { ...a, totalPoin } : a)),
       );
       pushToast({
-        tone: 'success',
-        title: 'Koin Diperbarui',
-        message: `Saldo EduPoints akun berhasil diperbarui menjadi ${totalPoin} EduPoints.`,
+        tone: "success",
+        title: "EduPoints diperbarui",
+        message: `Saldo akun diperbarui menjadi ${totalPoin} EduPoints.`,
       });
     }
   };
 
   // CRUD Master Skill
-  const handleCreateSkill = async (payload: { namaSkill: string; kategori: string; deskripsi: string }) => {
-    const res = await fetch('/api/admin/skills', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+  const handleCreateSkill = async (payload: {
+    namaSkill: string;
+    kategori: string;
+    deskripsi: string;
+  }) => {
+    const res = await fetch("/api/admin/skills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
     if (res.ok) {
@@ -389,27 +415,34 @@ export default function AdminPage() {
         ]);
       }
       pushToast({
-        tone: 'success',
-        title: 'Skill Ditambahkan',
-        message: `"${payload.namaSkill}" berhasil didaftarkan ke katalog Mentora.`,
+        tone: "success",
+        title: "Skill ditambahkan",
+        message: `"${payload.namaSkill}" masuk ke katalog Mentora.`,
       });
     }
   };
 
-  const handleUpdateSkill = async (payload: { id: number; namaSkill: string; kategori: string; deskripsi: string }) => {
-    const res = await fetch('/api/admin/skills', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+  const handleUpdateSkill = async (payload: {
+    id: number;
+    namaSkill: string;
+    kategori: string;
+    deskripsi: string;
+  }) => {
+    const res = await fetch("/api/admin/skills", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
     if (res.ok) {
       const data = await res.json();
       setSkillsList((prev) =>
-        prev.map((s) => (s.id === payload.id ? { ...s, ...(data.skill || payload) } : s)),
+        prev.map((s) =>
+          s.id === payload.id ? { ...s, ...(data.skill || payload) } : s,
+        ),
       );
       pushToast({
-        tone: 'success',
-        title: 'Skill Diperbarui',
+        tone: "success",
+        title: "Skill diperbarui",
         message: `Perubahan pada "${payload.namaSkill}" telah disimpan.`,
       });
     }
@@ -417,22 +450,26 @@ export default function AdminPage() {
 
   const handleDeleteSkill = async (id: number) => {
     const target = skillsList.find((s) => s.id === id);
-    const res = await fetch(`/api/admin/skills?id=${id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/admin/skills?id=${id}`, { method: "DELETE" });
     if (res.ok) {
       setSkillsList((prev) => prev.filter((s) => s.id !== id));
       pushToast({
-        tone: 'danger',
-        title: 'Skill Dihapus',
-        message: `Skill "${target?.namaSkill || id}" telah dihapus dari daftar.`,
+        tone: "danger",
+        title: "Skill dihapus",
+        message: `Skill "${target?.namaSkill || id}" dihapus dari katalog.`,
       });
     }
   };
 
   // Review Sertifikat
-  const handleReviewCertificate = async (id: string, action: 'APPROVE' | 'REJECT', adminNote?: string) => {
-    const res = await fetch('/api/admin/certificates', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+  const handleReviewCertificate = async (
+    id: string,
+    action: "APPROVE" | "REJECT",
+    adminNote?: string,
+  ) => {
+    const res = await fetch("/api/admin/certificates", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, action, adminNote }),
     });
     if (res.ok) {
@@ -443,104 +480,151 @@ export default function AdminPage() {
         );
       }
       pushToast({
-        tone: action === 'APPROVE' ? 'success' : 'danger',
-        title: action === 'APPROVE' ? 'Sertifikat Diterbitkan' : 'Pengajuan Sertifikat Ditolak',
+        tone: action === "APPROVE" ? "success" : "danger",
+        title:
+          action === "APPROVE"
+            ? "Sertifikat diterbitkan"
+            : "Pengajuan sertifikat ditolak",
         message:
-          action === 'APPROVE'
-            ? `E-Certificate berhasil disetujui (${data.certificate?.certificateNumber || id}).`
+          action === "APPROVE"
+            ? `E-Certificate terbit dengan nomor ${data.certificate?.certificateNumber || id}.`
             : `Pengajuan sertifikat ${id} telah ditolak.`,
       });
     }
   };
 
-  if (authStatus === 'checking') {
+  if (authStatus === "checking") {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-canvas gap-4">
-        <Loader2 className="w-10 h-10 animate-spin text-primary" />
-        <p className="text-sm font-bold text-ink-secondary">Memverifikasi hak akses Administrator...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas px-4">
+        <Loader2
+          aria-hidden="true"
+          className="size-8 motion-safe:animate-spin text-primary"
+        />
+        <p role="status" className="text-sm font-semibold text-ink-secondary">
+          Memeriksa hak akses administrator...
+        </p>
       </div>
     );
   }
 
-  if (authStatus === 'unauthorized') {
+  if (authStatus === "unauthorized") {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-canvas p-6 text-center">
-        <div className="max-w-md bg-surface p-8 rounded-3xl border border-danger-soft shadow-soft-card space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-danger-tint text-danger flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-9 h-9" />
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6 text-center">
+        <div className="max-w-md space-y-3 rounded-xl border border-danger-soft bg-surface p-6">
+          <div className="mx-auto grid size-12 place-items-center rounded-lg bg-danger-tint text-danger">
+            <ShieldAlert aria-hidden="true" className="size-6" />
           </div>
-          <h1 className="text-xl font-extrabold text-ink">Akses Ditolak (403)</h1>
-          <p className="text-xs text-ink-muted leading-relaxed">
-            Halaman ini khusus untuk akun Administrator Mentora. Anda sedang dialihkan kembali ke dashboard pengguna...
+          <h1 className="text-lg font-extrabold text-ink">
+            Akses ditolak (403)
+          </h1>
+          <p className="text-sm leading-relaxed text-ink-secondary">
+            Halaman ini khusus untuk administrator Mentora. Anda sedang
+            dialihkan kembali ke dasbor pengguna.
           </p>
         </div>
       </div>
     );
   }
 
-  const pendingCount = submissions.filter((s) => s.status === 'pending').length;
-  const approvedCount = submissions.filter((s) => s.status === 'approved').length;
-  const activeMentorsCount = Math.max(mentorsList.length, BASE_ACTIVE_MENTORS + Math.max(0, approvedCount - 2));
-  const pendingCertificatesCount = certificatesList.filter((c) => c.status === 'PENDING').length;
-  const onlineUsersCount = accountsList.filter((a) => a.isLoggedIn).length;
+  const pendingCount = submissions.filter((s) => s.status === "pending").length;
+  const pendingCertificatesCount = certificatesList.filter(
+    (c) => c.status === "PENDING",
+  ).length;
+  const activeMeta = ADMIN_TAB_META[tab];
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-ink antialiased">
-      <AdminNavbar
-        adminUser={adminUser}
+    <div className="flex min-h-screen bg-canvas text-ink antialiased">
+      <AdminSidebar
+        tab={tab}
+        onChange={setTab}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        mobileTriggerRef={mobileTriggerRef}
+        pendingVerifications={pendingCount}
+        pendingCertificates={pendingCertificatesCount}
+        adminName={adminUser?.namaLengkap || adminUser?.namaPanggilan || "Admin Mentora"}
+        adminEmail={adminUser?.email || "admin@mentora.my.id"}
         onLogout={handleLogout}
-        isRefreshing={isRefreshing}
-        onRefresh={fetchAdminData}
       />
 
-      <main className="flex-1">
-        <AdminHero refreshing={isRefreshing} onRefresh={fetchAdminData} />
-        <AdminTabs
-          tab={tab}
-          onChange={setTab}
-          pendingCount={pendingCount}
-          pendingCertificatesCount={pendingCertificatesCount}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AdminNavbar
+          pageTitle={activeMeta.pageTitle}
+          lastSyncedLabel={lastSyncedLabel}
+          adminUser={adminUser}
+          onLogout={handleLogout}
+          isRefreshing={isRefreshing}
+          onRefresh={() => void fetchAdminData()}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          mobileOpen={mobileMenuOpen}
+          mobileTriggerRef={mobileTriggerRef}
         />
 
-        <div id="dashboard-admin" className="scroll-mt-28">
-          {tab === 'overview' && (
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <p className="mb-5 max-w-2xl text-sm text-ink-secondary">
+            {activeMeta.pageDescription}
+          </p>
+
+          {loadError && (
+            <div
+              role="alert"
+              className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger-soft bg-danger-tint px-4 py-3 text-sm text-danger"
+            >
+              <span className="inline-flex items-center gap-2 font-medium">
+                <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+                <span>{loadError}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => void fetchAdminData()}
+                className="min-h-9 rounded-lg border border-danger-soft bg-surface px-3 text-xs font-bold text-danger hover:bg-danger-soft"
+              >
+                Coba lagi
+              </button>
+            </div>
+          )}
+
+          {tab === "overview" && (
             <OverviewTab
               submissions={submissions}
-              totalSubmissions={Math.max(submissions.length, TOTAL_SUBMISSIONS)}
-              pendingCount={pendingCount}
-              activeMentors={activeMentorsCount}
-              totalUsersCount={accountsList.length}
-              onlineUsersCount={onlineUsersCount}
+              accounts={accountsList}
+              mentors={mentorsList}
+              bookedSessionsCount={bookedSessions.length}
               totalSkillsCount={skillsList.length}
-              pendingCertificatesCount={pendingCertificatesCount}
+              certificates={certificatesList}
               onGoTo={setTab}
+              onApprove={(s) => setConfirm({ action: "approve", submission: s })}
+              onReject={(s) => setConfirm({ action: "reject", submission: s })}
             />
           )}
 
-          {tab === 'accounts' && (
+          {tab === "accounts" && (
             <AccountsTab
               accounts={accountsList}
               onUpdateCoins={handleUpdateCoins}
             />
           )}
 
-          {tab === 'verification' && (
+          {tab === "verification" && (
             <VerificationTab
               submissions={submissions}
-              onApprove={(s) => setConfirm({ action: 'approve', submission: s })}
-              onReject={(s) => setConfirm({ action: 'reject', submission: s })}
+              onApprove={(s) => setConfirm({ action: "approve", submission: s })}
+              onReject={(s) => setConfirm({ action: "reject", submission: s })}
             />
           )}
 
-          {tab === 'mentors' && (
-            <MentorsTab mentors={mentorsList} activeMentors={activeMentorsCount} />
+          {tab === "mentors" && <MentorsTab mentors={mentorsList} />}
+
+          {tab === "schedules" && (
+            <SchedulesTab
+              slots={scheduleSlots}
+              bookedSessions={bookedSessions}
+            />
           )}
 
-          {tab === 'schedules' && (
-            <SchedulesTab slots={scheduleSlots} bookedSessions={bookedSessions} />
-          )}
-
-          {tab === 'skills' && (
+          {tab === "skills" && (
             <SkillsTab
               skills={skillsList}
               onCreateSkill={handleCreateSkill}
@@ -549,24 +633,21 @@ export default function AdminPage() {
             />
           )}
 
-          {tab === 'certificates' && (
+          {tab === "certificates" && (
             <CertificatesTab
               certificates={certificatesList}
               onReviewCertificate={handleReviewCertificate}
             />
           )}
-        </div>
-      </main>
+        </main>
 
-      <footer className="border-t border-line bg-surface py-5 text-xs text-ink-muted">
-        <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2 font-bold text-ink-secondary">
-            <Image src="/Mentora.svg" alt="" width={20} height={20} />
-            <span>Mentora Administrator Workspace</span>
+        <footer className="border-t border-line bg-surface px-4 py-4 text-xs text-ink-muted sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+            <span>Mentora Admin Console</span>
+            <span>© {new Date().getFullYear()} Mentora</span>
           </div>
-          <p>© {new Date().getFullYear()} Mentora Platform. Hak Akses Khusus Administrator Sistem.</p>
-        </div>
-      </footer>
+        </footer>
+      </div>
 
       <ConfirmModal
         state={confirm}
@@ -579,7 +660,9 @@ export default function AdminPage() {
 
       <ToastStack
         toasts={toasts}
-        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        onDismiss={(id) =>
+          setToasts((prev) => prev.filter((item) => item.id !== id))
+        }
       />
     </div>
   );

@@ -1,60 +1,109 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import {
-  BadgeCheck,
-  Laptop,
-  MapPin,
-  Search,
-  Sparkles,
-  Users,
-  UsersRound,
-} from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, Search } from "lucide-react";
 import type { Mentor } from "./adminData";
 
 type Props = {
   mentors: Mentor[];
-  activeMentors: number;
 };
 
-const MAX_POINTS = 220;
-
-export default function MentorsTab({ mentors, activeMentors }: Props) {
+export default function MentorsTab({ mentors }: Props) {
   const [query, setQuery] = useState("");
+  const [cityFilter, setCityFilter] = useState("ALL");
+  const [modeFilter, setModeFilter] = useState<"ALL" | "Online" | "Tatap Muka">("ALL");
+
+  const cities = useMemo(() => {
+    return Array.from(
+      new Set(
+        mentors
+          .map((m) => m.city.split(",")[0]?.trim())
+          .filter((c): c is string => Boolean(c && c !== "-")),
+      ),
+    ).sort((a, b) => a.localeCompare(b, "id"));
+  }, [mentors]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return mentors;
-    return mentors.filter((m) =>
-      [m.name, m.program, m.university, m.city, ...m.skills]
+    return mentors.filter((m) => {
+      if (modeFilter !== "ALL" && m.mode !== modeFilter) return false;
+      if (
+        cityFilter !== "ALL" &&
+        !m.city.toLowerCase().includes(cityFilter.toLowerCase())
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return [m.name, m.program, m.university, m.city, ...m.skills]
         .join(" ")
         .toLowerCase()
-        .includes(q),
-    );
-  }, [mentors, query]);
+        .includes(q);
+    });
+  }, [mentors, query, cityFilter, modeFilter]);
+
+  const hasFilter =
+    query.trim().length > 0 || cityFilter !== "ALL" || modeFilter !== "ALL";
 
   return (
-    <section
-      role="tabpanel"
-      id="direktori-mentor"
-      data-jiro-section="mentors"
-      data-jiro-label="Tab Direktori Mentor"
-      className="mx-auto max-w-7xl scroll-mt-32 px-4 py-8 sm:px-6 lg:px-8"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
-          Direktori Mentor Terverifikasi
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          Daftar mahasiswa yang telah lolos verifikasi kredensial dan aktif
-          membuka sesi mentoring keterampilan di platform Mentora.
-        </p>
-      </div>
+    <div className="space-y-5">
+      {/* Toolbar Pencarian & Filter */}
+      <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Filter mode sesi mentor"
+            className="inline-flex rounded-lg border border-line bg-canvas p-1"
+          >
+            {(["ALL", "Online", "Tatap Muka"] as const).map((mode) => {
+              const active = modeFilter === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setModeFilter(mode)}
+                  className={`min-h-9 rounded-md px-3 text-xs font-semibold transition-colors ${
+                    active
+                      ? "bg-primary text-white"
+                      : "text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  {mode === "ALL" ? "Semua mode" : mode}
+                </button>
+              );
+            })}
+          </div>
 
-      {/* Toolbar Pencarian */}
-      <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4 shadow-soft-card sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative sm:w-80">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+          <div>
+            <label htmlFor="mentor-city-filter" className="sr-only">
+              Filter kota mentor
+            </label>
+            <select
+              id="mentor-city-filter"
+              value={cityFilter}
+              onChange={(e) => setCityFilter(e.target.value)}
+              className="min-h-10 rounded-lg border border-slate-400/80 bg-surface px-3 text-xs font-semibold text-ink focus-visible:border-primary"
+            >
+              <option value="ALL">Semua kota ({cities.length})</option>
+              {cities.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <span className="text-xs font-medium text-ink-muted tabular-nums">
+            {filtered.length} dari {mentors.length} mentor
+          </span>
+        </div>
+
+        <div className="relative w-full lg:w-72">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
+          />
           <label htmlFor="cari-mentor" className="sr-only">
             Cari mentor terverifikasi
           </label>
@@ -63,125 +112,189 @@ export default function MentorsTab({ mentors, activeMentors }: Props) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari mentor, kampus, atau keahlian..."
-            className="w-full rounded-xl border border-line bg-canvas py-2.5 pr-3.5 pl-10 text-xs font-medium text-ink outline-none transition placeholder:text-ink-muted focus:border-primary focus:bg-surface sm:text-sm"
+            placeholder="Cari nama, kampus, atau keahlian..."
+            className="min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full border border-success/20 bg-success-soft px-3.5 py-1.5 text-xs font-bold text-success">
-            <Users className="h-4 w-4" />
-            <span>Total {activeMentors} Mentor Aktif</span>
-          </span>
-          <span className="hidden rounded-full border border-line bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-muted sm:inline-flex">
-            Menampilkan {filtered.length} profil
-          </span>
         </div>
       </div>
 
-      {/* Grid Mentor */}
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Tampilan Mobile: Daftar Ringkas Tanpa Scroll Horizontal */}
+      <div className="space-y-3 md:hidden">
         {filtered.map((m) => (
           <article
             key={m.id}
-            className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-soft-card transition hover:shadow-cloud"
+            className="rounded-xl border border-line bg-surface p-4 space-y-3"
           >
-            {/* Header tenang */}
-            <div className="relative h-16 bg-primary-soft/60 border-b border-line flex items-center justify-end px-4">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-bold text-ink-secondary shadow-2xs">
-                {m.mode === "Online" ? (
-                  <Laptop className="h-3.5 w-3.5 text-primary" />
-                ) : (
-                  <UsersRound className="h-3.5 w-3.5 text-primary" />
-                )}
-                <span>{m.mode}</span>
-              </span>
-            </div>
-
-            <div className="flex flex-1 flex-col px-5 pb-5 sm:px-6 sm:pb-6">
-              <span className="relative -mt-8 w-fit">
-                <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary text-lg font-extrabold shadow-sm border-2 border-surface">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-extrabold text-primary">
                   {m.initials}
                 </span>
-                <BadgeCheck
-                  className="absolute -right-1 -bottom-1 h-5 w-5 rounded-full bg-surface text-primary"
-                  strokeWidth={2.4}
-                  aria-label="Mentor terverifikasi"
-                />
-              </span>
-
-              <h3 className="mt-3 text-base font-extrabold text-ink truncate">
-                {m.name}
-              </h3>
-              <p className="mt-0.5 text-xs text-ink-muted leading-snug">
-                {m.program}
-                <span className="block font-semibold text-ink-secondary">
-                  {m.university}
-                </span>
-              </p>
-
-              <span className="mt-2.5 inline-flex w-fit items-center gap-1.5 rounded-lg bg-canvas border border-line px-2.5 py-1 text-xs font-medium text-ink-secondary">
-                <MapPin className="h-3.5 w-3.5 text-primary" />
-                <span>{m.city}</span>
-              </span>
-
-              <div className="mt-3.5 flex flex-wrap gap-1.5">
-                {m.skills.slice(0, 3).map((skill) => (
-                  <span
-                    key={skill}
-                    className="rounded-lg border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-ink-secondary"
-                  >
-                    {skill}
-                  </span>
-                ))}
-                {m.skills.length > 3 && (
-                  <span className="rounded-lg border border-line bg-canvas px-2 py-1 text-xs font-medium text-ink-muted">
-                    +{m.skills.length - 3} lainnya
-                  </span>
-                )}
-              </div>
-
-              {/* EduPoints */}
-              <div className="mt-4 rounded-xl border border-warning-soft bg-warning-tint p-3">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-warning-accent">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>{m.eduPoints} EduPoints</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-ink-muted uppercase">
-                    {m.id}
-                  </span>
-                </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-warning-soft">
-                  <span
-                    style={{
-                      width: `${Math.min(100, (m.eduPoints / MAX_POINTS) * 100)}%`,
-                    }}
-                    className="block h-full rounded-full bg-warning-accent transition-all duration-700"
-                  />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-ink">{m.name}</p>
+                  <p className="truncate text-xs text-ink-secondary">
+                    {m.program}, {m.university}
+                  </p>
                 </div>
               </div>
-
-              <div className="mt-4">
-                <span className="block text-center rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-ink-secondary shadow-2xs transition hover:border-primary hover:text-primary hover:bg-canvas">
-                  Mentor Aktif
-                </span>
-              </div>
+              <span className="shrink-0 rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-bold text-amber-800 tabular-nums">
+                {m.eduPoints} pts
+              </span>
             </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+              <span>{m.city}</span>
+              <span>·</span>
+              <span>{m.mode}</span>
+              <span>·</span>
+              <span className="tabular-nums">{m.id}</span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {m.skills.map((skill) => (
+                <span
+                  key={skill}
+                  className="rounded-md border border-line bg-canvas px-2 py-0.5 text-xs font-medium text-ink-secondary"
+                >
+                  {skill}
+                </span>
+              ))}
+            </div>
+
+            {m.numericId && (
+              <div className="border-t border-line pt-3">
+                <Link
+                  href={`/mentors/${m.numericId}`}
+                  className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  <span>Lihat profil publik</span>
+                  <ExternalLink aria-hidden="true" className="size-3.5" />
+                </Link>
+              </div>
+            )}
           </article>
         ))}
       </div>
 
+      {/* Tampilan Desktop/Tablet: Tabel Direktori Rapi */}
+      <div className="hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-line bg-canvas">
+                <th scope="col" className="px-5 py-3 text-xs font-semibold text-ink-muted">
+                  Mentor
+                </th>
+                <th scope="col" className="px-5 py-3 text-xs font-semibold text-ink-muted">
+                  Kampus &amp; prodi
+                </th>
+                <th scope="col" className="px-5 py-3 text-xs font-semibold text-ink-muted">
+                  Kota &amp; mode
+                </th>
+                <th scope="col" className="px-5 py-3 text-xs font-semibold text-ink-muted">
+                  Keahlian
+                </th>
+                <th scope="col" className="px-5 py-3 text-xs font-semibold text-ink-muted">
+                  EduPoints
+                </th>
+                <th scope="col" className="px-5 py-3 text-xs font-semibold text-ink-muted">
+                  Profil
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line text-sm">
+              {filtered.map((m) => (
+                <tr key={m.id} className="transition-colors hover:bg-canvas/70">
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-extrabold text-primary">
+                        {m.initials}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-ink">{m.name}</p>
+                        <p className="text-xs text-ink-muted tabular-nums">
+                          {m.id}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <p className="font-semibold text-ink">{m.university}</p>
+                    <p className="text-xs text-ink-muted">{m.program}</p>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <p className="font-semibold text-ink">{m.city}</p>
+                    <p className="text-xs text-ink-muted">{m.mode}</p>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <div className="flex flex-wrap gap-1">
+                      {m.skills.slice(0, 3).map((skill) => (
+                        <span
+                          key={skill}
+                          className="rounded-md border border-line bg-canvas px-2 py-0.5 text-xs font-medium text-ink-secondary"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                      {m.skills.length > 3 && (
+                        <span className="px-1 py-0.5 text-xs text-ink-muted">
+                          +{m.skills.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <span className="inline-flex rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-bold text-amber-800 tabular-nums">
+                      {m.eduPoints} pts
+                    </span>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    {m.numericId ? (
+                      <Link
+                        href={`/mentors/${m.numericId}`}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft"
+                      >
+                        <span>Lihat</span>
+                        <ExternalLink aria-hidden="true" className="size-3.5" />
+                      </Link>
+                    ) : (
+                      <span className="text-xs text-ink-muted">Terverifikasi</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {filtered.length === 0 && (
-        <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface p-12 text-center shadow-soft-card">
-          <p className="text-sm font-extrabold text-ink sm:text-base">
-            Tidak ada mentor yang sesuai pencarian
+        <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center">
+          <p className="text-sm font-bold text-ink">
+            {hasFilter
+              ? "Tidak ada mentor yang cocok dengan filter"
+              : "Belum ada mentor terverifikasi"}
           </p>
-          <p className="mt-1 text-xs text-ink-muted">
-            Coba gunakan kata kunci nama, kampus, atau keahlian lain.
+          <p className="mt-1 text-xs text-ink-secondary">
+            {hasFilter
+              ? "Coba pilih kota lain atau hapus kata kunci pencarian."
+              : "Mentor yang disetujui melalui halaman Verifikasi mentor akan tampil otomatis di sini."}
           </p>
+          {hasFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setCityFilter("ALL");
+                setModeFilter("ALL");
+              }}
+              className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+            >
+              Reset filter
+            </button>
+          )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Award, CheckCircle2, Clock, Coins, Search, XCircle } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Award, CheckCircle2, Search, X, XCircle } from "lucide-react";
 
 export interface CertificateRequestItem {
   id: string;
@@ -23,20 +23,51 @@ export interface CertificateRequestItem {
 
 type Props = {
   certificates: CertificateRequestItem[];
-  onReviewCertificate: (id: string, action: "APPROVE" | "REJECT", note?: string) => Promise<void>;
+  onReviewCertificate: (
+    id: string,
+    action: "APPROVE" | "REJECT",
+    note?: string,
+  ) => Promise<void>;
 };
 
-export default function CertificatesTab({ certificates, onReviewCertificate }: Props) {
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "APPROVED" | "REJECTED">("ALL");
+export default function CertificatesTab({
+  certificates,
+  onReviewCertificate,
+}: Props) {
+  const [statusFilter, setStatusFilter] = useState<
+    "ALL" | "PENDING" | "APPROVED" | "REJECTED"
+  >("ALL");
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] =
+    useState<CertificateRequestItem | null>(null);
+  const [rejectNote, setRejectNote] = useState("");
+  const rejectCloseRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!rejectTarget) return;
+    setRejectNote("");
+    rejectCloseRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busyId) setRejectTarget(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [rejectTarget, busyId]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return certificates.filter((c) => {
       if (statusFilter !== "ALL" && c.status !== statusFilter) return false;
       if (!q) return true;
-      return [c.userName, c.userEmail, c.certificateTitle, c.skillFocus, c.university, c.certificateNumber || ""]
+      return [
+        c.userName,
+        c.userEmail,
+        c.certificateTitle,
+        c.skillFocus,
+        c.university,
+        c.certificateNumber || "",
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q);
@@ -46,199 +77,316 @@ export default function CertificatesTab({ certificates, onReviewCertificate }: P
   const pendingCount = certificates.filter((c) => c.status === "PENDING").length;
   const approvedCount = certificates.filter((c) => c.status === "APPROVED").length;
   const rejectedCount = certificates.filter((c) => c.status === "REJECTED").length;
+  const hasFilter = statusFilter !== "ALL" || query.trim().length > 0;
 
-  const handleAction = async (id: string, action: "APPROVE" | "REJECT") => {
-    let note = "";
-    if (action === "REJECT") {
-      const promptRes = window.prompt("Masukkan alasan penolakan pengajuan sertifikat (opsional):");
-      if (promptRes === null) return;
-      note = promptRes;
-    }
+  const handleApprove = async (id: string) => {
     setBusyId(id);
     try {
-      await onReviewCertificate(id, action, note);
+      await onReviewCertificate(id, "APPROVE");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectTarget) return;
+    setBusyId(rejectTarget.id);
+    try {
+      await onReviewCertificate(rejectTarget.id, "REJECT", rejectNote.trim());
+      setRejectTarget(null);
     } finally {
       setBusyId(null);
     }
   };
 
   return (
-    <section role="tabpanel" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
-          Pengajuan &amp; Penerbitan E-Certificate
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          Tinjau permohonan penukaran EduPoints menjadi E-Certificate resmi Mentora dari mentor dan peserta aktif.
-        </p>
-      </div>
-
-      {/* Ringkasan */}
-      <div className="grid gap-3.5 sm:grid-cols-3">
-        <div className="rounded-2xl border border-warning-soft bg-surface p-4 shadow-soft-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-warning-accent">
-            Menunggu Persetujuan
+    <div className="space-y-5">
+      {/* Strip Ringkasan 1 Baris */}
+      <div className="grid grid-cols-1 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
+        <div className="p-4">
+          <p className="text-xs font-semibold text-ink-muted">
+            Menunggu persetujuan
           </p>
-          <p className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-ink tabular-nums">
-            <Clock className="size-5 text-warning-accent" />
+          <p className="mt-1 text-xl font-extrabold text-amber-800 tabular-nums">
             {pendingCount}
           </p>
         </div>
-        <div className="rounded-2xl border border-success/25 bg-surface p-4 shadow-soft-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-success">
-            Sertifikat Terbit
+        <div className="p-4">
+          <p className="text-xs font-semibold text-ink-muted">
+            Sertifikat terbit
           </p>
-          <p className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-ink tabular-nums">
-            <Award className="size-5 text-success" />
+          <p className="mt-1 text-xl font-extrabold text-success tabular-nums">
             {approvedCount}
           </p>
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-4 shadow-soft-card">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-            Ditolak
-          </p>
-          <p className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-ink tabular-nums">
-            <XCircle className="size-5 text-danger" />
+        <div className="p-4">
+          <p className="text-xs font-semibold text-ink-muted">Ditolak</p>
+          <p className="mt-1 text-xl font-extrabold text-danger tabular-nums">
             {rejectedCount}
           </p>
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-soft-card sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5">
-          {(["ALL", "PENDING", "APPROVED", "REJECTED"] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                statusFilter === st
-                  ? "border-primary bg-primary text-white"
-                  : "border-line bg-canvas text-ink-secondary hover:text-ink"
-              }`}
-            >
-              {st === "ALL"
+      {/* Toolbar Filter & Pencarian */}
+      <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div
+          role="group"
+          aria-label="Filter status sertifikat"
+          className="inline-flex flex-wrap rounded-lg border border-line bg-canvas p-1"
+        >
+          {(["ALL", "PENDING", "APPROVED", "REJECTED"] as const).map((st) => {
+            const active = statusFilter === st;
+            const label =
+              st === "ALL"
                 ? `Semua (${certificates.length})`
                 : st === "PENDING"
                   ? `Menunggu (${pendingCount})`
                   : st === "APPROVED"
                     ? `Disetujui (${approvedCount})`
-                    : `Ditolak (${rejectedCount})`}
-            </button>
-          ))}
+                    : `Ditolak (${rejectedCount})`;
+            return (
+              <button
+                key={st}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setStatusFilter(st)}
+                className={`min-h-9 rounded-md px-3 text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-primary text-white"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
+        <div className="relative w-full lg:w-72">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
+          />
+          <label htmlFor="cert-search-input" className="sr-only">
+            Cari pengajuan sertifikat
+          </label>
           <input
+            id="cert-search-input"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari nama pemohon, judul sertifikat..."
-            className="w-full rounded-xl border border-line bg-canvas py-2 pl-9 pr-3 text-xs text-ink outline-none focus:border-primary focus:bg-surface"
+            placeholder="Cari pemohon atau judul sertifikat..."
+            className="min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
         </div>
       </div>
 
-      {/* Kartu Pengajuan Sertifikat */}
-      <div className="space-y-4">
-        {filtered.map((cert) => (
-          <article
-            key={cert.id}
-            className="rounded-2xl border border-line bg-surface p-5 shadow-soft-card transition hover:border-primary/30"
-          >
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold text-ink-muted">{cert.id}</span>
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                      cert.status === "PENDING"
-                        ? "border-warning-soft bg-warning-tint text-warning-accent"
+      {/* Daftar Pengajuan Sertifikat */}
+      <div className="overflow-hidden rounded-xl border border-line bg-surface">
+        {filtered.length > 0 ? (
+          <ul className="divide-y divide-line">
+            {filtered.map((cert) => (
+              <li
+                key={cert.id}
+                className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between"
+              >
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-ink-muted tabular-nums">
+                      {cert.id}
+                    </span>
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                        cert.status === "PENDING"
+                          ? "border-warning-soft bg-warning-tint text-amber-800"
+                          : cert.status === "APPROVED"
+                            ? "border-success/25 bg-success-soft text-success"
+                            : "border-danger-soft bg-danger-tint text-danger"
+                      }`}
+                    >
+                      {cert.status === "PENDING"
+                        ? "Menunggu tinjauan"
                         : cert.status === "APPROVED"
-                          ? "border-success/25 bg-success-soft text-success"
-                          : "border-danger-soft bg-danger-tint text-danger"
-                    }`}
-                  >
-                    {cert.status === "PENDING"
-                      ? "Menunggu Tinjauan"
-                      : cert.status === "APPROVED"
-                        ? "Terbit & Disetujui"
-                        : "Ditolak"}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-[11px] font-bold text-warning-accent">
-                    <Coins className="size-3" />
-                    {cert.pointsRedeemed} EduPoints
-                  </span>
+                          ? "Terbit"
+                          : "Ditolak"}
+                    </span>
+                    <span className="inline-flex rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-bold text-amber-800 tabular-nums">
+                      {cert.pointsRedeemed} EduPoints
+                    </span>
+                  </div>
+
+                  <h2 className="text-base font-bold text-ink">
+                    {cert.certificateTitle}
+                  </h2>
+                  <p className="text-sm text-ink-secondary">
+                    <strong className="font-semibold text-ink">
+                      {cert.userName}
+                    </strong>{" "}
+                    ({cert.role}, {cert.university}) · {cert.userEmail}
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    Bidang: {cert.skillFocus} · Sesi selesai:{" "}
+                    <span className="tabular-nums">
+                      {cert.totalSessionsCompleted} sesi
+                    </span>{" "}
+                    · Diajukan{" "}
+                    {new Date(cert.requestedAt).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </p>
+
+                  {cert.certificateNumber && (
+                    <p className="inline-flex items-center gap-1.5 rounded-lg border border-success/25 bg-success-tint px-3 py-1 text-xs font-semibold text-success tabular-nums">
+                      <Award aria-hidden="true" className="size-3.5" />
+                      <span>No. sertifikat: {cert.certificateNumber}</span>
+                    </p>
+                  )}
+
+                  {cert.adminNote && (
+                    <p className="text-xs text-ink-secondary">
+                      Catatan admin: {cert.adminNote}
+                    </p>
+                  )}
                 </div>
 
-                <h3 className="text-base font-extrabold text-ink">{cert.certificateTitle}</h3>
-                <p className="text-xs text-ink-secondary">
-                  Pemohon: <strong className="text-ink">{cert.userName}</strong> ({cert.role} · {cert.university}) · {cert.userEmail}
-                </p>
-                <p className="text-xs text-ink-muted">
-                  Bidang: <strong className="text-primary">{cert.skillFocus}</strong> · Total sesi selesai:{" "}
-                  <strong className="text-ink">{cert.totalSessionsCompleted} sesi</strong> · Diajukan:{" "}
-                  {new Date(cert.requestedAt).toLocaleDateString("id-ID", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </p>
-
-                {cert.certificateNumber && (
-                  <p className="inline-flex items-center gap-1.5 rounded-lg border border-success/25 bg-success-tint px-3 py-1 text-xs font-bold text-success">
-                    <Award className="size-3.5" />
-                    No. Sertifikat: {cert.certificateNumber}
-                  </p>
-                )}
-
-                {cert.adminNote && (
-                  <p className="text-xs italic text-ink-muted">Catatan Admin: {cert.adminNote}</p>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                {cert.status === "PENDING" ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={busyId === cert.id}
-                      onClick={() => handleAction(cert.id, "APPROVE")}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-success px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-success/90 disabled:opacity-60"
-                    >
-                      <CheckCircle2 className="size-4" />
-                      <span>Setujui &amp; Terbitkan</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === cert.id}
-                      onClick={() => handleAction(cert.id, "REJECT")}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-danger-soft bg-danger-tint px-4 py-2 text-xs font-bold text-danger transition hover:bg-danger-soft disabled:opacity-60"
-                    >
-                      <XCircle className="size-4" />
-                      <span>Tolak</span>
-                    </button>
-                  </>
-                ) : (
-                  <span className="text-xs font-semibold text-ink-muted">
-                    Ditinjau{" "}
-                    {cert.reviewedAt
-                      ? new Date(cert.reviewedAt).toLocaleDateString("id-ID")
-                      : "sebelumnya"}
-                  </span>
-                )}
-              </div>
-            </div>
-          </article>
-        ))}
-        {filtered.length === 0 && (
-          <div className="rounded-2xl border border-line bg-surface p-10 text-center text-xs text-ink-muted">
-            Tidak ada pengajuan sertifikat pada kategori ini.
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {cert.status === "PENDING" ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyId === cert.id}
+                        onClick={() => void handleApprove(cert.id)}
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-xs font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                      >
+                        <CheckCircle2 aria-hidden="true" className="size-4" />
+                        <span>Setujui &amp; terbitkan</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === cert.id}
+                        onClick={() => setRejectTarget(cert)}
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-danger-soft bg-danger-tint px-4 text-xs font-bold text-danger transition-colors hover:bg-danger-soft disabled:opacity-60"
+                      >
+                        <XCircle aria-hidden="true" className="size-4" />
+                        <span>Tolak</span>
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-xs text-ink-muted tabular-nums">
+                      Ditinjau{" "}
+                      {cert.reviewedAt
+                        ? new Date(cert.reviewedAt).toLocaleDateString("id-ID")
+                        : "sebelumnya"}
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="px-6 py-10 text-center">
+            <p className="text-sm font-bold text-ink">
+              {hasFilter
+                ? "Tidak ada pengajuan sertifikat yang cocok"
+                : "Belum ada pengajuan E-Certificate"}
+            </p>
+            <p className="mt-1 text-xs text-ink-secondary">
+              {hasFilter
+                ? "Coba pilih status lain atau hapus kata kunci pencarian."
+                : "Permohonan penukaran EduPoints dari mentor akan tampil di sini."}
+            </p>
+            {hasFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter("ALL");
+                  setQuery("");
+                }}
+                className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+              >
+                Reset filter
+              </button>
+            )}
           </div>
         )}
       </div>
-    </section>
+
+      {/* Dialog Penolakan Sertifikat Aksesibel (menggantikan window.prompt) */}
+      {rejectTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reject-cert-title"
+          onClick={() => {
+            if (!busyId) setRejectTarget(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-line bg-surface p-5 shadow-cloud"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
+              <div>
+                <h2 id="reject-cert-title" className="text-base font-bold text-ink">
+                  Tolak pengajuan sertifikat?
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-secondary">
+                  Pemohon: {rejectTarget.userName} ({rejectTarget.id})
+                </p>
+              </div>
+              <button
+                ref={rejectCloseRef}
+                type="button"
+                disabled={Boolean(busyId)}
+                onClick={() => setRejectTarget(null)}
+                aria-label="Tutup dialog penolakan"
+                className="grid size-9 place-items-center rounded-lg text-ink-muted hover:bg-canvas hover:text-ink"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+
+            <div className="mt-4">
+              <label
+                htmlFor="reject-cert-note"
+                className="block text-xs font-semibold text-ink-secondary"
+              >
+                Catatan penolakan (opsional)
+              </label>
+              <textarea
+                id="reject-cert-note"
+                rows={3}
+                value={rejectNote}
+                onChange={(e) => setRejectNote(e.target.value)}
+                placeholder="Contoh: Jumlah sesi selesai belum memenuhi syarat minimum penukaran."
+                className="mt-1.5 w-full resize-none rounded-lg border border-slate-400/80 bg-surface p-3 text-sm text-ink placeholder:text-ink-muted focus-visible:border-danger"
+              />
+            </div>
+
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={Boolean(busyId)}
+                onClick={() => setRejectTarget(null)}
+                className="min-h-11 rounded-lg border border-slate-400/80 bg-surface px-4 text-sm font-semibold text-ink-secondary hover:bg-canvas"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyId)}
+                onClick={() => void handleConfirmReject()}
+                className="min-h-11 rounded-lg bg-danger px-4 text-sm font-bold text-white hover:bg-danger-hover disabled:opacity-60"
+              >
+                {busyId ? "Memproses..." : "Tolak pengajuan"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
