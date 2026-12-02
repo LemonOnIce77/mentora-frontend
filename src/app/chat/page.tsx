@@ -77,6 +77,7 @@ export default function ChatPage() {
   const [userId, setUserId] = useState('');
   const [userName, setUserName] = useState('');
   const [userPhoto, setUserPhoto] = useState('');
+  const [isMentor, setIsMentor] = useState(false);
   const [allRooms, setAllRooms] = useState<ChatRoom[]>([]);
   const [currentRoom, setCurrentRoom] = useState<ChatRoom | null>(null);
   const [message, setMessage] = useState('');
@@ -221,11 +222,18 @@ export default function ChatPage() {
         const currentEmail = String(data.user.email || '').toLowerCase().trim();
         const currentName = data.user.namaLengkap || data.user.namaPanggilan || 'Saya';
         const currentPhoto = data.user.fotoProfil || '';
+        const currentIsMentor =
+          String(data.user.role || '').toLowerCase() === 'mentor' ||
+          data.user.statusMentor === 'APPROVED';
         if (cancelled) return;
 
         setUserId(currentId);
         setUserName(currentName);
         setUserPhoto(currentPhoto);
+        setIsMentor(currentIsMentor);
+        if (currentIsMentor) {
+          setChatMode('direct');
+        }
 
         // 1. Gabungkan sesi dari server (/api/sessions) dan localStorage, lalu filter ketat hanya milik akun ini
         const localBookingsRaw: BookedSession[] = JSON.parse(
@@ -338,16 +346,18 @@ export default function ChatPage() {
               partnerId: otherId,
               partnerName: otherName,
               partnerPhoto: otherPhoto,
-              messages: [
-                {
-                  id: `welcome-${b.id}-${otherId}`,
-                  senderId: 'mentora-bot',
-                  senderRole: 'bot',
-                  mode: 'bot',
-                  content: `Halo ${currentName}! Saya Asisten Bot Mentora. Sesi belajar materi ${b.skill} bersama ${otherName} telah tercatat untuk ${b.tanggalSesi} pukul ${b.jamMulai}–${b.jamSelesai} WIB.\n\nKamu bisa menanyakan pertanyaan umum lewat Bot Otomatis di bawah, atau beralih ke mode "Chat Langsung ke Mentor (Real-time)" kapan saja!`,
-                  createdAt: b.createdAt || new Date().toISOString(),
-                },
-              ],
+              messages: currentIsMentor
+                ? []
+                : [
+                    {
+                      id: `welcome-${b.id}-${otherId}`,
+                      senderId: 'mentora-bot',
+                      senderRole: 'bot',
+                      mode: 'bot',
+                      content: `Halo ${currentName}! Saya Asisten Bot Mentora. Sesi belajar materi ${b.skill} bersama ${otherName} telah tercatat untuk ${b.tanggalSesi} pukul ${b.jamMulai}–${b.jamSelesai} WIB.\n\nKamu bisa menanyakan pertanyaan umum lewat Bot Otomatis di bawah, atau beralih ke mode "Chat Langsung ke Mentor (Real-time)" kapan saja!`,
+                      createdAt: b.createdAt || new Date().toISOString(),
+                    },
+                  ],
             };
             rawStored = [newRoom, ...rawStored];
           } else {
@@ -399,16 +409,18 @@ export default function ChatPage() {
                 relatedBooking && String(relatedBooking.mentorId) === targetPartnerId
                   ? relatedBooking.mentorPhoto || ''
                   : '',
-              messages: [
-                {
-                  id: `bot-intro-${Date.now()}`,
-                  senderId: 'mentora-bot',
-                  senderRole: 'bot',
-                  mode: 'bot',
-                  content: `Halo! Saya Asisten Bot Mentora untuk ruang diskusi bersama ${safePartnerName}. Pilih pertanyaan cepat di bawah untuk jawaban instan, atau aktifkan "Chat Langsung ke Mentor" untuk berdiskusi secara real-time.`,
-                  createdAt: new Date().toISOString(),
-                },
-              ],
+              messages: currentIsMentor
+                ? []
+                : [
+                    {
+                      id: `bot-intro-${Date.now()}`,
+                      senderId: 'mentora-bot',
+                      senderRole: 'bot',
+                      mode: 'bot',
+                      content: `Halo! Saya Asisten Bot Mentora untuk ruang diskusi bersama ${safePartnerName}. Pilih pertanyaan cepat di bawah untuk jawaban instan, atau aktifkan "Chat Langsung ke Mentor" untuk berdiskusi secara real-time.`,
+                      createdAt: new Date().toISOString(),
+                    },
+                  ],
             };
             rawStored = [selected, ...rawStored];
           }
@@ -715,7 +727,7 @@ export default function ChatPage() {
     const content = rawText.trim();
     if (!content || !currentRoom || !currentRoom.participantIds.includes(userId)) return;
 
-    const effectiveMode = overrideMode || chatMode;
+    const effectiveMode: 'bot' | 'direct' = isMentor ? 'direct' : overrideMode || chatMode;
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -730,8 +742,8 @@ export default function ChatPage() {
     persistMessageToServer(updatedRoom, userMsg);
     setMessage('');
 
-    // Jika mode Bot FAQ Otomatis aktif, berikan balasan otomatis cepat
-    if (effectiveMode === 'bot') {
+    // Mode Bot FAQ Otomatis hanya untuk Mentee; Mentor selalu chat langsung real-time
+    if (!isMentor && effectiveMode === 'bot') {
       setBotTyping(true);
       const { reply, matchedFaq } = generateBotReply(content);
       window.setTimeout(() => {
@@ -774,6 +786,20 @@ export default function ChatPage() {
     }
   };
 
+  const getVisibleMessages = (msgs: ChatMessage[]) =>
+    isMentor
+      ? msgs.filter(
+          (m) =>
+            m.senderRole !== 'bot' &&
+            m.senderId !== 'mentora-bot' &&
+            m.mode !== 'bot',
+        )
+      : msgs;
+
+  const visibleRoomMessages = currentRoom
+    ? getVisibleMessages(currentRoom.messages)
+    : [];
+
   return (
     <div className="min-h-screen flex flex-col bg-canvas">
       <Navbar />
@@ -783,11 +809,11 @@ export default function ChatPage() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              href="/dashboard"
+              href={isMentor ? '/matching' : '/dashboard'}
               className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-bold text-ink shadow-2xs transition hover:border-primary hover:text-primary hover:bg-primary-soft/30 active:scale-[0.98]"
             >
               <ArrowLeft className="h-4 w-4 text-primary" />
-              <span>Kembali ke Dashboard</span>
+              <span>{isMentor ? 'Kembali ke Cari Partner' : 'Kembali ke Dashboard'}</span>
             </Link>
             <span aria-hidden="true" className="h-4 border-l border-line" />
             <span className="text-xs font-semibold text-ink-muted">
@@ -798,7 +824,9 @@ export default function ChatPage() {
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-surface border border-line px-3 py-1 text-[11px] font-bold text-ink-secondary flex items-center gap-1.5 shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-              <span>Real-time &amp; Asisten Bot Aktif</span>
+              <span>
+                {isMentor ? 'Chat Langsung Real-time Aktif' : 'Real-time & Asisten Bot Aktif'}
+              </span>
             </span>
           </div>
         </div>
@@ -836,7 +864,8 @@ export default function ChatPage() {
                   {allRooms.length > 0 ? (
                     allRooms.map((r) => {
                       const isSelected = currentRoom?.id === r.id;
-                      const lastMsg = r.messages[r.messages.length - 1];
+                      const roomVisibleMsgs = getVisibleMessages(r.messages);
+                      const lastMsg = roomVisibleMsgs[roomVisibleMsgs.length - 1];
                       return (
                         <button
                           key={r.id}
@@ -888,10 +917,10 @@ export default function ChatPage() {
                     <div className="p-8 text-center text-xs text-ink-muted">
                       <p>Belum ada percakapan aktif.</p>
                       <Link
-                        href="/dashboard"
+                        href={isMentor ? '/matching' : '/dashboard'}
                         className="inline-block mt-3 px-3 py-1.5 rounded-lg action-primary text-[11px] font-bold shadow-xs transition"
                       >
-                        Cari Mentor
+                        {isMentor ? 'Cari Partner' : 'Cari Mentor'}
                       </Link>
                     </div>
                   )}
@@ -919,24 +948,30 @@ export default function ChatPage() {
                         <div className="min-w-0">
                           <h1 className="font-extrabold text-ink text-sm truncate flex items-center gap-1.5">
                             <span>{currentRoom.partnerName}</span>
-                            <ShieldCheck className="w-4 h-4 text-success shrink-0" />
+                            {!isMentor && (
+                              <ShieldCheck className="w-4 h-4 text-success shrink-0" />
+                            )}
                           </h1>
                           <p className="text-[11px] text-ink-muted truncate">
-                            {chatMode === 'bot'
-                              ? 'Mode Asisten Bot Otomatis (FAQ Cepat)'
-                              : 'Mode Chat Langsung ke Mentor (Real-time)'}
+                            {isMentor
+                              ? 'Chat Langsung Real-time'
+                              : chatMode === 'bot'
+                                ? 'Mode Asisten Bot Otomatis (FAQ Cepat)'
+                                : 'Mode Chat Langsung ke Mentor (Real-time)'}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href={`/mentors/${currentRoom.partnerId}`}
-                          className="px-3 py-1.5 rounded-xl border border-line hover:bg-canvas text-[11px] font-bold text-ink-secondary transition shrink-0"
-                        >
-                          Lihat Profil Mentor
-                        </Link>
-                      </div>
+                      {!isMentor && (
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/mentors/${currentRoom.partnerId}`}
+                            className="px-3 py-1.5 rounded-xl border border-line hover:bg-canvas text-[11px] font-bold text-ink-secondary transition shrink-0"
+                          >
+                            Lihat Profil Mentor
+                          </Link>
+                        </div>
+                      )}
                     </header>
 
                     {/* Banner Info Sesi yang Dipesan */}
@@ -989,13 +1024,22 @@ export default function ChatPage() {
                     {/* Chat Messages Stream */}
                     <div className="flex-1 space-y-4 overflow-y-auto bg-canvas p-4 sm:p-6">
                       <div className="mx-auto max-w-lg rounded-2xl border border-line bg-surface p-3.5 text-center text-xs leading-relaxed text-ink-muted shadow-soft-card">
-                        Ruang diskusi privat bersama{' '}
-                        <strong className="text-ink">{currentRoom.partnerName}</strong>. Gunakan{' '}
-                        <strong className="text-primary">Bot FAQ Otomatis</strong> untuk jawaban cepat, atau beralih ke{' '}
-                        <strong className="text-success">Chat Langsung ke Mentor</strong> untuk komunikasi real-time.
+                        {isMentor ? (
+                          <>
+                            Ruang diskusi privat bersama{' '}
+                            <strong className="text-ink">{currentRoom.partnerName}</strong>. Pesan yang kamu kirim akan langsung diterima secara real-time.
+                          </>
+                        ) : (
+                          <>
+                            Ruang diskusi privat bersama{' '}
+                            <strong className="text-ink">{currentRoom.partnerName}</strong>. Gunakan{' '}
+                            <strong className="text-primary">Bot FAQ Otomatis</strong> untuk jawaban cepat, atau beralih ke{' '}
+                            <strong className="text-success">Chat Langsung ke Mentor</strong> untuk komunikasi real-time.
+                          </>
+                        )}
                       </div>
 
-                      {currentRoom.messages.map((item) => {
+                      {visibleRoomMessages.map((item) => {
                         const isMe = item.senderId === userId;
                         const isBot = item.senderRole === 'bot' || item.senderId === 'mentora-bot';
                         return (
@@ -1021,12 +1065,16 @@ export default function ChatPage() {
                               {isMe && item.mode === 'direct' && (
                                 <div className="mb-1 flex items-center justify-end gap-1 text-[10px] font-bold text-success">
                                   <UserCheck className="size-3" />
-                                  <span>Terkirim langsung ke Mentor (Real-time)</span>
+                                  <span>
+                                    {isMentor
+                                      ? 'Terkirim langsung (Real-time)'
+                                      : 'Terkirim langsung ke Mentor (Real-time)'}
+                                  </span>
                                 </div>
                               )}
                               <p className="whitespace-pre-wrap">{item.content}</p>
 
-                              {isBot && (
+                              {isBot && !isMentor && (
                                 <div className="mt-2.5 pt-2 border-t border-line/70 flex flex-wrap items-center gap-2">
                                   <button
                                     type="button"
@@ -1054,7 +1102,7 @@ export default function ChatPage() {
                         );
                       })}
 
-                      {botTyping && (
+                      {!isMentor && botTyping && (
                         <div className="flex justify-start">
                           <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-xs border border-primary/20 bg-surface px-4 py-2.5 text-xs text-ink-muted shadow-soft-card">
                             <Bot className="size-4 text-primary animate-bounce" />
@@ -1066,70 +1114,72 @@ export default function ChatPage() {
                       <div ref={messagesEndRef} />
                     </div>
 
-                    {/* Panel Pilihan Mode (Bot FAQ vs Langsung ke Mentor Real-time) + Quick FAQ Chips */}
-                    <div className="border-t border-line bg-canvas/70 px-3 py-2.5 sm:px-4 space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div
-                          role="tablist"
-                          aria-label="Mode pesan"
-                          className="inline-flex rounded-xl border border-line bg-surface p-1 shadow-2xs"
-                        >
-                          <button
-                            type="button"
-                            role="tab"
-                            aria-selected={chatMode === 'bot'}
-                            onClick={() => setChatMode('bot')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                              chatMode === 'bot'
-                                ? 'bg-primary text-white shadow-2xs'
-                                : 'text-ink-secondary hover:text-ink'
-                            }`}
+                    {/* Panel Pilihan Mode (Bot FAQ vs Langsung ke Mentor Real-time) + Quick FAQ Chips — khusus Mentee */}
+                    {!isMentor && (
+                      <div className="border-t border-line bg-canvas/70 px-3 py-2.5 sm:px-4 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div
+                            role="tablist"
+                            aria-label="Mode pesan"
+                            className="inline-flex rounded-xl border border-line bg-surface p-1 shadow-2xs"
                           >
-                            <Bot className="size-3.5" />
-                            <span>Bantuan Bot (FAQ Otomatis)</span>
-                          </button>
-                          <button
-                            type="button"
-                            role="tab"
-                            aria-selected={chatMode === 'direct'}
-                            onClick={() => setChatMode('direct')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                              chatMode === 'direct'
-                                ? 'bg-success text-white shadow-2xs'
-                                : 'text-ink-secondary hover:text-ink'
-                            }`}
-                          >
-                            <UserCheck className="size-3.5" />
-                            <span>Tanya Langsung ke Mentor (Real-time)</span>
-                          </button>
-                        </div>
-
-                        <span className="text-[11px] font-medium text-ink-muted">
-                          {chatMode === 'bot'
-                            ? 'Jawaban otomatis instan untuk pertanyaan umum'
-                            : `Terkirim langsung real-time ke ${currentRoom.partnerName}`}
-                        </span>
-                      </div>
-
-                      {chatMode === 'bot' && (
-                        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-primary">
-                            <Sparkles className="size-3.5" />
-                            <span>Sering ditanyakan:</span>
-                          </span>
-                          {QUICK_FAQ_ITEMS.map((faq) => (
                             <button
-                              key={faq.id}
                               type="button"
-                              onClick={() => sendTextMessage(faq.query, 'bot')}
-                              className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink-secondary transition hover:border-primary hover:bg-primary-soft/50 hover:text-primary"
+                              role="tab"
+                              aria-selected={chatMode === 'bot'}
+                              onClick={() => setChatMode('bot')}
+                              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                                chatMode === 'bot'
+                                  ? 'bg-primary text-white shadow-2xs'
+                                  : 'text-ink-secondary hover:text-ink'
+                              }`}
                             >
-                              {faq.label}
+                              <Bot className="size-3.5" />
+                              <span>Bantuan Bot (FAQ Otomatis)</span>
                             </button>
-                          ))}
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={chatMode === 'direct'}
+                              onClick={() => setChatMode('direct')}
+                              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                                chatMode === 'direct'
+                                  ? 'bg-success text-white shadow-2xs'
+                                  : 'text-ink-secondary hover:text-ink'
+                              }`}
+                            >
+                              <UserCheck className="size-3.5" />
+                              <span>Tanya Langsung ke Mentor (Real-time)</span>
+                            </button>
+                          </div>
+
+                          <span className="text-[11px] font-medium text-ink-muted">
+                            {chatMode === 'bot'
+                              ? 'Jawaban otomatis instan untuk pertanyaan umum'
+                              : `Terkirim langsung real-time ke ${currentRoom.partnerName}`}
+                          </span>
                         </div>
-                      )}
-                    </div>
+
+                        {chatMode === 'bot' && (
+                          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-primary">
+                              <Sparkles className="size-3.5" />
+                              <span>Sering ditanyakan:</span>
+                            </span>
+                            {QUICK_FAQ_ITEMS.map((faq) => (
+                              <button
+                                key={faq.id}
+                                type="button"
+                                onClick={() => sendTextMessage(faq.query, 'bot')}
+                                className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink-secondary transition hover:border-primary hover:bg-primary-soft/50 hover:text-primary"
+                              >
+                                {faq.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Chat Input Bar */}
                     <form
@@ -1142,9 +1192,11 @@ export default function ChatPage() {
                         onKeyDown={handleKeyDown}
                         rows={1}
                         placeholder={
-                          chatMode === 'bot'
-                            ? 'Ketik pertanyaan umum untuk Asisten Bot Mentora... (Enter untuk kirim)'
-                            : `Tulis pesan langsung ke ${currentRoom.partnerName} secara real-time... (Enter untuk kirim)`
+                          isMentor
+                            ? `Tulis pesan langsung ke ${currentRoom.partnerName}... (Enter untuk kirim)`
+                            : chatMode === 'bot'
+                              ? 'Ketik pertanyaan umum untuk Asisten Bot Mentora... (Enter untuk kirim)'
+                              : `Tulis pesan langsung ke ${currentRoom.partnerName} secara real-time... (Enter untuk kirim)`
                         }
                         className="max-h-28 min-h-11 flex-1 resize-y rounded-2xl border border-line px-4 py-2.5 text-xs sm:text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-accent/20"
                       />
@@ -1153,14 +1205,16 @@ export default function ChatPage() {
                         disabled={!message.trim()}
                         aria-label="Kirim pesan"
                         className={`h-11 px-4 rounded-2xl disabled:opacity-50 flex items-center justify-center gap-1.5 shrink-0 text-xs font-bold text-white transition shadow-xs ${
-                          chatMode === 'direct'
-                            ? 'bg-success hover:bg-success/90'
-                            : 'action-primary'
+                          isMentor
+                            ? 'action-primary'
+                            : chatMode === 'direct'
+                              ? 'bg-success hover:bg-success/90'
+                              : 'action-primary'
                         }`}
                       >
                         <Send className="h-4 w-4" />
                         <span className="hidden sm:inline">
-                          {chatMode === 'bot' ? 'Tanya Bot' : 'Kirim Real-time'}
+                          {isMentor ? 'Kirim' : chatMode === 'bot' ? 'Tanya Bot' : 'Kirim Real-time'}
                         </span>
                       </button>
                     </form>
@@ -1172,13 +1226,15 @@ export default function ChatPage() {
                       Pilih Percakapan
                     </h3>
                     <p className="mt-1 text-xs text-ink-muted">
-                      Pilih salah satu pesan di sidebar kiri atau booking sesi belajar baru.
+                      {isMentor
+                        ? 'Pilih percakapan di sidebar kiri atau temukan partner belajar baru di Cari Partner.'
+                        : 'Pilih salah satu pesan di sidebar kiri atau booking sesi belajar baru.'}
                     </p>
                     <Link
-                      href="/dashboard"
+                      href={isMentor ? '/matching' : '/dashboard'}
                       className="mt-4 inline-block px-5 py-2.5 rounded-xl action-primary text-xs font-bold transition shadow-xs"
                     >
-                      Jelajahi Mentor
+                      {isMentor ? 'Cari Partner' : 'Jelajahi Mentor'}
                     </Link>
                   </div>
                 )}
