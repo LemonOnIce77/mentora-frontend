@@ -1,10 +1,9 @@
 import Link from "next/link";
 import {
   Award,
-  BadgeCheck,
   CalendarDays,
   ClipboardCheck,
-  Clock,
+  Compass,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -16,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 const sections = [
   { key: "overview", label: "Ringkasan", icon: LayoutDashboard },
+  { key: "matching", label: "Cari partner", icon: Compass },
   { key: "mentors", label: "Daftar mentor", icon: Users },
   { key: "sessions", label: "Sesi belajar", icon: CalendarDays },
   { key: "skills", label: "Keahlian saya", icon: Layers },
@@ -26,11 +26,14 @@ const sections = [
 
 export type DashboardTab = (typeof sections)[number]["key"];
 
-function availableSections(isAdmin: boolean) {
+function availableSections(isAdmin: boolean, isVerifiedMentor = false) {
   return sections.filter(({ key }) =>
     isAdmin
-      ? key !== "apply" && key !== "profile"
-      : key !== "admin" && key !== "overview" && key !== "profile",
+      ? key !== "matching" && key !== "apply" && key !== "profile"
+      : key !== "admin" &&
+        key !== "overview" &&
+        key !== "profile" &&
+        (key !== "matching" || isVerifiedMentor),
   );
 }
 
@@ -39,12 +42,13 @@ export function dashboardTab(
   isAdmin: boolean,
 ): DashboardTab {
   return (
-    availableSections(isAdmin).find(({ key }) => key === query)?.key ??
+    availableSections(isAdmin, false).find(({ key }) => key === query)?.key ??
     (isAdmin ? "overview" : "mentors")
   );
 }
 
 export function dashboardUrl(tab: DashboardTab) {
+  if (tab === "matching") return "/matching";
   return tab === "overview" ? "/dashboard" : `/dashboard?tab=${tab}`;
 }
 
@@ -91,10 +95,12 @@ export default function DashboardNavigation({
   pendingCount = 0,
   user,
 }: NavigationProps) {
-  const isAdmin = user.role === "Admin";
-  const verified = !isAdmin && user.statusMentor === "APPROVED";
-  const pending = !isAdmin && user.statusMentor === "PENDING";
-  const items = availableSections(isAdmin);
+  const isAdmin = (user.role || "").toLowerCase() === "admin";
+  const verified =
+    !isAdmin &&
+    ((user.role || "").toLowerCase() === "mentor" ||
+      user.statusMentor === "APPROVED");
+  const items = availableSections(isAdmin, verified);
 
   const countFor = (key: DashboardTab) => {
     if (key === "sessions" && sessionCount > 0) return sessionCount;

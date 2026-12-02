@@ -171,7 +171,7 @@ function AuthContent() {
         setSuccessMsg("Login berhasil! Mengarahkan...");
         setTimeout(() => {
           const home = accountHome(data.user);
-          window.location.replace(home === "/dashboard" && searchParams.get("tujuan") === "sekitar" ? "/matching?sekitar=1" : home);
+          window.location.replace(home === "/matching" && searchParams.get("tujuan") === "sekitar" ? "/matching?sekitar=1" : home);
         }, 900);
       }
     } catch (err: any) {

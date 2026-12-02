@@ -28,9 +28,15 @@ const guestNavLinks = [
   { label: "FAQ", href: "/faq" },
 ];
 
-const studentNavLinks = [
+const menteeNavLinks = [
   { label: "Dashboard", href: "/dashboard" },
+  { label: "Keahlian", href: "/skills" },
+  { label: "Pesan & Diskusi", href: "/chat" },
+];
+
+const mentorNavLinks = [
   { label: "Cari Partner", href: "/matching" },
+  { label: "Dashboard", href: "/dashboard" },
   { label: "Keahlian", href: "/skills" },
   { label: "Pesan & Diskusi", href: "/chat" },
 ];
@@ -58,6 +64,7 @@ interface CurrentUser {
   fotoProfil?: string | null;
   foto_profil?: string | null;
   role?: string;
+  statusMentor?: string;
   onboardingCompleted?: boolean;
 }
 
@@ -123,20 +130,27 @@ export default function Navbar() {
   const photo = profile?.fotoProfil || profile?.foto_profil || null;
   const role = profile?.role || "Pengguna Mentora";
   const isAdmin = (profile?.role || "").toLowerCase() === "admin";
+  const isVerifiedMentor =
+    !isAdmin &&
+    ((profile?.role || "").toLowerCase() === "mentor" ||
+      profile?.statusMentor === "APPROVED");
 
   // Setelah login, menu halaman awal (Beranda, Tentang, Testimoni, FAQ) TIDAK ditampilkan lagi.
-  // Pengguna melihat navigasi workspace khusus setelah login.
+  // Mentee menggunakan Dashboard tanpa Cari Partner; Mentor mendapat Cari Partner + Dashboard; Admin khusus Dashboard Admin.
   const visibleNavLinks = isAdmin
     ? adminNavLinks
     : profile
-      ? studentNavLinks
+      ? isVerifiedMentor
+        ? mentorNavLinks
+        : menteeNavLinks
       : authLoading && isWorkspaceRoute
-        ? studentNavLinks
+        ? menteeNavLinks
         : guestNavLinks;
 
   const brandHref = profile
     ? accountHome({
         role: profile.role || "Mentee",
+        statusMentor: profile.statusMentor,
         onboardingCompleted: profile.onboardingCompleted !== false,
       })
     : isWorkspaceRoute
@@ -298,19 +312,21 @@ export default function Navbar() {
                         >
                           <UserRound className="w-4 h-4" /> Profil Saya
                         </Link>
+                        {isVerifiedMentor && (
+                          <Link
+                            href="/matching"
+                            onClick={closeMenus}
+                            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
+                          >
+                            <Users className="w-4 h-4" /> Cari Partner
+                          </Link>
+                        )}
                         <Link
                           href="/dashboard"
                           onClick={closeMenus}
                           className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
                         >
                           <LayoutDashboard className="w-4 h-4" /> Dashboard
-                        </Link>
-                        <Link
-                          href="/matching"
-                          onClick={closeMenus}
-                          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
-                        >
-                          <Users className="w-4 h-4" /> Cari Partner
                         </Link>
                         <Link
                           href="/skills"
@@ -422,6 +438,15 @@ export default function Navbar() {
                       >
                         <UserRound className="w-5 h-5" /> Profil Saya
                       </Link>
+                      {isVerifiedMentor && (
+                        <Link
+                          href="/matching"
+                          onClick={closeMenus}
+                          className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-primary hover:bg-primary-tint"
+                        >
+                          <Users className="w-5 h-5" /> Cari Partner
+                        </Link>
+                      )}
                       <Link
                         href="/dashboard"
                         onClick={closeMenus}

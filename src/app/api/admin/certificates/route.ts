@@ -96,6 +96,12 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ message: "Autentikasi diperlukan." }, { status: 401 });
   }
+  if ((user.role || "").toUpperCase() === "ADMIN") {
+    return NextResponse.json(
+      { message: "Akun administrator tidak dapat mengajukan penukaran sertifikat." },
+      { status: 403 },
+    );
+  }
 
   try {
     const body = await req.json();

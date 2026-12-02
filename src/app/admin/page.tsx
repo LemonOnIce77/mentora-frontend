@@ -17,8 +17,6 @@ import CertificatesTab, {
 import ConfirmModal from "./components/ConfirmModal";
 import ToastStack from "./components/ToastStack";
 import {
-  initialSubmissions,
-  mentors as defaultMentors,
   getInitials,
   type Submission,
   type Mentor,
@@ -26,11 +24,8 @@ import {
   type ToastItem,
 } from "./components/adminData";
 import {
-  AvailabilitySlot,
-  BookedSessionRecord,
-  generateDefaultAvailabilitySlots,
-  loadStoredAvailabilitySlots,
-  loadStoredBookedSessions,
+  type AvailabilitySlot,
+  type BookedSessionRecord,
 } from "@/lib/mentor-schedules";
 
 const CALM_AVATAR = "bg-primary-soft text-primary border border-primary/20";
@@ -55,8 +50,8 @@ export default function AdminPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Data state
-  const [submissions, setSubmissions] = useState<Submission[]>(initialSubmissions);
-  const [mentorsList, setMentorsList] = useState<Mentor[]>(defaultMentors);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [mentorsList, setMentorsList] = useState<Mentor[]>([]);
   const [accountsList, setAccountsList] = useState<AdminAccountItem[]>([]);
   const [scheduleSlots, setScheduleSlots] = useState<AvailabilitySlot[]>([]);
   const [bookedSessions, setBookedSessions] = useState<BookedSessionRecord[]>([]);
@@ -117,97 +112,83 @@ export default function AdminPage() {
         fetch("/api/sessions", { cache: "no-store" }).catch(() => null),
       ]);
 
-      // 1. Pengajuan Mentor
+      // 1. Pengajuan Mentor (data asli dari database)
       if (appRes && appRes.ok) {
         const appData = await appRes.json();
         const realApps = appData.applications || [];
-        if (realApps.length > 0) {
-          const mapped: Submission[] = realApps.map((item: any, idx: number) => {
-            const name = item.user?.namaLengkap || "Calon Mentor";
-            const rawStatus = (item.status || "PENDING").toUpperCase();
-            const status =
-              rawStatus === "APPROVED"
-                ? "approved"
-                : rawStatus === "REJECTED"
-                  ? "rejected"
-                  : "pending";
+        const mapped: Submission[] = realApps.map((item: any, idx: number) => {
+          const name = item.user?.namaLengkap || "Calon Mentor";
+          const rawStatus = (item.status || "PENDING").toUpperCase();
+          const status =
+            rawStatus === "APPROVED"
+              ? "approved"
+              : rawStatus === "REJECTED"
+                ? "rejected"
+                : "pending";
 
-            return {
-              id: `SUB-${1000 + (item.id || idx)}`,
-              realId: item.id,
-              name,
-              email: item.user?.email || "-",
-              initials: getInitials(name),
-              tone: CALM_AVATAR,
-              university: item.user?.universitas || "Universitas Mitra",
-              program: item.user?.prodi || "Mahasiswa Aktif",
-              semester: item.user?.semester
-                ? `Semester ${item.user.semester}`
-                : "Semester Aktif",
-              city: item.user?.domisili || "Indonesia",
-              skills: (item.skillsOffered || "")
-                .split(",")
-                .map((s: string) => s.trim())
-                .filter(Boolean),
-              experience:
-                item.pengalamanMengajar ||
-                "Pengalaman mengajar dan membimbing sesama mahasiswa.",
-              documentName: item.dokumenNama || "Dokumen_Kredensial.pdf",
-              documentUrl: item.dokumenUrl || "#",
-              status,
-              rejectionReason: item.catatanAdmin || undefined,
-              submittedAt: item.createdAt
-                ? new Date(item.createdAt).toLocaleDateString("id-ID", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })
-                : "Baru saja",
-            };
-          });
-
-          const merged = [
-            ...mapped,
-            ...initialSubmissions.filter(
-              (demo) =>
-                !mapped.some(
-                  (m) => m.email.toLowerCase() === demo.email.toLowerCase(),
-                ),
-            ),
-          ];
-          setSubmissions(merged);
-        }
+          return {
+            id: `SUB-${1000 + (item.id || idx)}`,
+            realId: item.id,
+            name,
+            email: item.user?.email || "-",
+            initials: getInitials(name),
+            tone: CALM_AVATAR,
+            university: item.user?.universitas || "Belum diisi",
+            program: item.user?.prodi || "Mahasiswa Aktif",
+            semester: item.user?.semester
+              ? `Semester ${item.user.semester}`
+              : "Semester Aktif",
+            city: item.user?.domisili || "Indonesia",
+            skills: (item.skillsOffered || "")
+              .split(",")
+              .map((s: string) => s.trim())
+              .filter(Boolean),
+            experience:
+              item.pengalamanMengajar ||
+              "Pengalaman mengajar dan membimbing sesama mahasiswa.",
+            documentName: item.dokumenNama || "Dokumen_Kredensial.pdf",
+            documentUrl: item.dokumenUrl || "#",
+            status,
+            rejectionReason: item.catatanAdmin || undefined,
+            submittedAt: item.createdAt
+              ? new Date(item.createdAt).toLocaleDateString("id-ID", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })
+              : "Baru saja",
+          };
+        });
+        setSubmissions(mapped);
       }
 
-      // 2. Direktori Mentor
+      // 2. Direktori Mentor (data asli dari database)
       if (mentorRes && mentorRes.ok) {
         const mentorData = await mentorRes.json();
         const realMentors = mentorData.mentors || [];
-        if (realMentors.length > 0) {
-          const mappedMentors: Mentor[] = realMentors.map(
-            (m: any, idx: number) => {
-              const name = m.namaLengkap || "Mentor Mentora";
-              return {
-                id: `MTR-${200 + (m.id || idx)}`,
-                numericId: Number.isFinite(Number(m.id))
-                  ? Number(m.id)
-                  : undefined,
-                name,
-                initials: getInitials(name),
-                tone: CALM_AVATAR,
-                program: m.prodi || "Informatika",
-                university: m.universitas || "Universitas Mitra",
-                city: m.domisili || "Bandung",
-                mode: m.modeSesi === "Offline" ? "Tatap Muka" : "Online",
-                skills: (m.skills || [])
-                  .map((s: any) => s.skill?.namaSkill || s.namaSkill)
-                  .filter(Boolean),
-                eduPoints: m.totalPoin || 0,
-              };
-            },
-          );
-          setMentorsList(mappedMentors);
-        }
+        const mappedMentors: Mentor[] = realMentors.map(
+          (m: any, idx: number) => {
+            const name = m.namaLengkap || "Mentor Mentora";
+            return {
+              id: `MTR-${200 + (m.id || idx)}`,
+              numericId: Number.isFinite(Number(m.id))
+                ? Number(m.id)
+                : undefined,
+              name,
+              initials: getInitials(name),
+              tone: CALM_AVATAR,
+              program: m.prodi || "-",
+              university: m.universitas || "Belum diisi",
+              city: m.domisili || "-",
+              mode: m.modeSesi === "Offline" ? "Tatap Muka" : "Online",
+              skills: (m.skills || [])
+                .map((s: any) => s.skill?.namaSkill || s.namaSkill)
+                .filter(Boolean),
+              eduPoints: m.totalPoin || 0,
+            };
+          },
+        );
+        setMentorsList(mappedMentors);
       }
 
       // 3. Akun Pengguna & Koin
@@ -234,36 +215,23 @@ export default function AdminPage() {
         }
       }
 
-      // 6. Jadwal & Sesi
-      const localSlots = loadStoredAvailabilitySlots();
-      const localBookings = loadStoredBookedSessions();
-      let serverBookings: BookedSessionRecord[] = [];
+      // 6. Jadwal & Sesi (data asli dari database tanpa dummy lokal)
       if (sessionsRes && sessionsRes.ok) {
         const sData = await sessionsRes.json();
-        serverBookings = Array.isArray(sData.sessions) ? sData.sessions : [];
+        setBookedSessions(Array.isArray(sData.sessions) ? sData.sessions : []);
       }
-      const bookingMap = new Map<string, BookedSessionRecord>();
-      [...localBookings, ...serverBookings].forEach((b) => {
-        if (b?.id) bookingMap.set(b.id, b);
-      });
-      setBookedSessions(Array.from(bookingMap.values()));
 
-      let serverSlots: AvailabilitySlot[] = [];
       if (schedRes && schedRes.ok) {
         const scData = await schedRes.json();
-        serverSlots = Array.isArray(scData.slots) ? scData.slots : [];
+        const serverSlots: AvailabilitySlot[] = Array.isArray(scData.slots)
+          ? scData.slots
+          : [];
+        setScheduleSlots(
+          [...serverSlots].sort((a, b) =>
+            `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
+          ),
+        );
       }
-
-      const fallbackDefaults = generateDefaultAvailabilitySlots();
-      const slotMap = new Map<string, AvailabilitySlot>();
-      [...fallbackDefaults, ...serverSlots, ...localSlots].forEach((slot) => {
-        slotMap.set(`${slot.mentorId}-${slot.tanggal}-${slot.jamMulai}`, slot);
-      });
-      setScheduleSlots(
-        Array.from(slotMap.values()).sort((a, b) =>
-          `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
-        ),
-      );
 
       setLastSyncedLabel(
         new Date().toLocaleTimeString("id-ID", {

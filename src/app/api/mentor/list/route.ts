@@ -174,33 +174,13 @@ export async function GET(req: NextRequest) {
       })),
     }));
 
-    const mappedByEmail = new Set(
-      mappedMentors.map((m) => String(m.email || '').toLowerCase()).filter(Boolean)
-    );
-    const combinedCommunity = [
-      ...getRuntimeVerifiedMentors(),
-      ...DEFAULT_COMMUNITY_MENTORS,
-    ];
-
-    mappedMentors = [
-      ...mappedMentors,
-      ...combinedCommunity.filter(
-        (cm) =>
-          !mappedMentors.some((m) => Number(m.id) === Number(cm.id)) &&
-          !(cm.email && mappedByEmail.has(cm.email.toLowerCase()))
-      ),
-    ];
-
     return NextResponse.json(
       { mentors: enrichAndFilter(mappedMentors) },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
-    console.warn('DB offline saat memuat mentor, memakai data cadangan komunitas:', error);
-    const fallbackList = [
-      ...getRuntimeVerifiedMentors(),
-      ...DEFAULT_COMMUNITY_MENTORS,
-    ];
+    console.warn('DB offline saat memuat mentor:', error);
+    const fallbackList = getRuntimeVerifiedMentors();
     return NextResponse.json(
       { mentors: enrichAndFilter(fallbackList) },
       { headers: { 'Cache-Control': 'no-store' } }

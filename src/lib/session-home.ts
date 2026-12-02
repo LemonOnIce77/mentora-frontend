@@ -14,7 +14,7 @@ export async function getSessionHome() {
     try {
       user = await prisma.users.findUnique({
         where: { id: BigInt(session.userId) },
-        select: { role: true, onboarding_completed: true },
+        select: { role: true, status_mentor: true, onboarding_completed: true },
       });
     } catch (dbErr) {
       console.warn("DB offline in getSessionHome, checking cookie fallback:", dbErr);
@@ -23,6 +23,7 @@ export async function getSessionHome() {
     if (user) {
       return accountHome({
         role: user.role,
+        statusMentor: user.status_mentor || undefined,
         onboardingCompleted: !!user.onboarding_completed,
       });
     }
@@ -34,6 +35,7 @@ export async function getSessionHome() {
         const parsed = JSON.parse(decodeURIComponent(sessionCookie));
         return accountHome({
           role: parsed.role || session.role || 'Mentee',
+          statusMentor: parsed.statusMentor || undefined,
           onboardingCompleted: parsed.onboardingCompleted !== false,
         });
       } catch {

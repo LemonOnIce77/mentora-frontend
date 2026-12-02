@@ -18,6 +18,12 @@ export async function POST(req: NextRequest) {
   try {
     const user = await getAuthUser(req);
     if (!user) return NextResponse.json({ message: 'Silakan masuk terlebih dahulu.' }, { status: 401 });
+    if ((user.role || '').toUpperCase() === 'ADMIN') {
+      return NextResponse.json(
+        { message: 'Akun administrator tidak dapat mengajukan diri menjadi mentor.' },
+        { status: 403 }
+      );
+    }
     const body = await req.json();
     const skills = (
       Array.isArray(body.skillsOffered)

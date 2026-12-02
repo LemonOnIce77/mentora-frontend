@@ -42,61 +42,8 @@ export async function GET(req: NextRequest) {
     }
 
     const store = getRuntimeStore();
-    const mergedByEmail = new Map<string, AdminUserAccount>();
 
-    // 1. Muat dari Runtime Store terlebih dahulu (termasuk akun demo & akun baru di memori)
-    for (const u of store.users.values()) {
-      const id = Number(u.id);
-      const isSelf = id === Number(admin.id);
-      const poin = store.coinOverrides.has(id)
-        ? (store.coinOverrides.get(id) as number)
-        : Number(u.totalPoin || 0);
-      mergedByEmail.set(u.email.toLowerCase(), {
-        id,
-        namaLengkap: u.namaLengkap || "Pengguna",
-        email: u.email,
-        role: u.role || "Mentee",
-        statusMentor: u.statusMentor || "NONE",
-        universitas: u.universitas || "Belum diisi",
-        prodi: u.prodi || "-",
-        domisili: u.domisili || "-",
-        totalPoin: poin,
-        isLoggedIn: isSelf ? true : Boolean(u.isLoggedIn),
-        lastActive: formatRelativeActive(u.lastActiveAt || Date.now(), Boolean(u.isLoggedIn), isSelf),
-        onboardingCompleted: Boolean(u.onboardingCompleted),
-      });
-    }
-
-    // 2. Gabungkan dengan akun yang ada di Profile Vault browser (menjamin akun baru hasil registrasi/Google tetap muncul di Admin walau serverless cold-start)
-    const vault = readProfileVault(req);
-    for (const v of Object.values(vault)) {
-      const key = v.email.toLowerCase();
-      const id = Number(v.id);
-      const isSelf = id === Number(admin.id);
-      const existing = mergedByEmail.get(key);
-      const poin = store.coinOverrides.has(id)
-        ? (store.coinOverrides.get(id) as number)
-        : Number(v.totalPoin ?? existing?.totalPoin ?? 0);
-
-      mergedByEmail.set(key, {
-        id,
-        namaLengkap: v.namaLengkap || existing?.namaLengkap || "Pengguna",
-        email: v.email,
-        role: existing?.role === "Mentor" && existing?.statusMentor === "APPROVED" ? "Mentor" : (v.role || existing?.role || "Mentee"),
-        statusMentor: existing?.statusMentor === "APPROVED" ? "APPROVED" : (v.statusMentor || existing?.statusMentor || "NONE"),
-        universitas: v.universitas || existing?.universitas || "Belum diisi",
-        prodi: v.prodi || existing?.prodi || "-",
-        domisili: v.domisili || existing?.domisili || "-",
-        totalPoin: poin,
-        isLoggedIn: isSelf ? true : Boolean(existing?.isLoggedIn ?? false),
-        lastActive: isSelf
-          ? "Sedang aktif (Anda)"
-          : formatRelativeActive(v.updatedAt || Date.now(), Boolean(existing?.isLoggedIn), false),
-        onboardingCompleted: Boolean(v.onboardingCompleted || existing?.onboardingCompleted),
-      });
-    }
-
-    // 3. Jika database MySQL terhubung, gabungkan data DB sebagai sumber otoritatif
+    // 1. Jika database MySQL terhubung, gunakan DB sebagai satu-satunya sumber otoritatif (tanpa dummy fallback)
     try {
       const [dbUsers, activeSessions] = await Promise.all([
         prisma.users.findMany({
@@ -109,69 +56,92 @@ export async function GET(req: NextRequest) {
         }),
       ]);
 
-      if (dbUsers && dbUsers.length > 0) {
-        const nowEpoch = Math.floor(Date.now() / 1000);
-        const sessionMap = new Map<number, number>();
-        activeSessions.forEach((s) => {
-          if (s.user_id) {
-            const uid = Number(s.user_id);
-            const prev = sessionMap.get(uid) || 0;
-            if (s.last_activity > prev) sessionMap.set(uid, s.last_activity);
-          }
-        });
-
-        for (const u of dbUsers) {
-          const id = Number(u.id);
-          const identity = mentorIdentity(u);
-          const lastAct = sessionMap.get(id);
-          const isCurrentAdmin = id === Number(admin.id);
-          const runtimeInfo = mergedByEmail.get(u.email.toLowerCase());
-          const isOnline =
-            isCurrentAdmin ||
-            Boolean(runtimeInfo?.isLoggedIn) ||
-            (lastAct !== undefined && nowEpoch - lastAct < 3600);
-
-          let lastActiveText = runtimeInfo?.lastActive || "Belum pernah login";
-          if (isCurrentAdmin) {
-            lastActiveText = "Sedang aktif (Anda)";
-          } else if (lastAct) {
-            const mins = Math.max(1, Math.floor((nowEpoch - lastAct) / 60));
-            lastActiveText =
-              mins < 60
-                ? `Aktif ${mins} menit lalu`
-                : `${Math.floor(mins / 60)} jam lalu`;
-          } else if (u.updated_at && !runtimeInfo) {
-            lastActiveText = new Date(u.updated_at).toLocaleDateString("id-ID");
-          }
-
-          mergedByEmail.set(u.email.toLowerCase(), {
-            id,
-            namaLengkap: u.nama_lengkap || "Pengguna",
-            email: u.email,
-            role: identity.role,
-            statusMentor: identity.statusMentor,
-            universitas: u.universitas || "Belum diisi",
-            prodi: u.prodi || "-",
-            domisili: u.domisili || "-",
-            totalPoin: store.coinOverrides.has(id)
-              ? (store.coinOverrides.get(id) as number)
-              : u.total_poin || 0,
-            isLoggedIn: isOnline,
-            lastActive: lastActiveText,
-            onboardingCompleted: u.onboarding_completed,
-          });
+      const nowEpoch = Math.floor(Date.now() / 1000);
+      const sessionMap = new Map<number, number>();
+      activeSessions.forEach((s) => {
+        if (s.user_id) {
+          const uid = Number(s.user_id);
+          const prev = sessionMap.get(uid) || 0;
+          if (s.last_activity > prev) sessionMap.set(uid, s.last_activity);
         }
-      }
+      });
+
+      const dbList: AdminUserAccount[] = dbUsers.map((u) => {
+        const id = Number(u.id);
+        const identity = mentorIdentity(u);
+        const lastAct = sessionMap.get(id);
+        const isCurrentAdmin = id === Number(admin.id);
+        const runtimeInfo = store.users.get(u.email.toLowerCase());
+        const isOnline =
+          isCurrentAdmin ||
+          Boolean(runtimeInfo?.isLoggedIn) ||
+          (lastAct !== undefined && nowEpoch - lastAct < 3600);
+
+        let lastActiveText = runtimeInfo
+          ? formatRelativeActive(runtimeInfo.lastActiveAt || Date.now(), Boolean(runtimeInfo.isLoggedIn), isCurrentAdmin)
+          : "Terdaftar";
+        if (isCurrentAdmin) {
+          lastActiveText = "Sedang aktif (Anda)";
+        } else if (lastAct) {
+          const mins = Math.max(1, Math.floor((nowEpoch - lastAct) / 60));
+          lastActiveText =
+            mins < 60
+              ? `Aktif ${mins} menit lalu`
+              : `${Math.floor(mins / 60)} jam lalu`;
+        } else if (u.updated_at && !runtimeInfo) {
+          lastActiveText = new Date(u.updated_at).toLocaleDateString("id-ID");
+        }
+
+        return {
+          id,
+          namaLengkap: u.nama_lengkap || "Pengguna",
+          email: u.email,
+          role: identity.role,
+          statusMentor: identity.statusMentor,
+          universitas: u.universitas || "Belum diisi",
+          prodi: u.prodi || "-",
+          domisili: u.domisili || "-",
+          totalPoin: u.total_poin || 0,
+          isLoggedIn: isOnline,
+          lastActive: lastActiveText,
+          onboardingCompleted: u.onboarding_completed,
+        };
+      });
+
+      dbList.sort((a, b) => {
+        if (a.isLoggedIn !== b.isLoggedIn) return a.isLoggedIn ? -1 : 1;
+        return b.id - a.id;
+      });
+
+      return NextResponse.json(
+        { users: dbList },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     } catch (dbErr) {
       console.warn("DB offline saat memuat daftar akun admin, memakai runtime & vault:", dbErr);
     }
 
-    const users = Array.from(mergedByEmail.values()).sort((a, b) => {
-      // Urutkan: akun baru / non-demo atau yang sedang aktif di atas
-      if (a.isLoggedIn !== b.isLoggedIn) return a.isLoggedIn ? -1 : 1;
-      return b.id - a.id;
-    });
+    const mergedByEmail = new Map<string, AdminUserAccount>();
+    for (const u of store.users.values()) {
+      const id = Number(u.id);
+      const isSelf = id === Number(admin.id);
+      mergedByEmail.set(u.email.toLowerCase(), {
+        id,
+        namaLengkap: u.namaLengkap || "Pengguna",
+        email: u.email,
+        role: u.role || "Mentee",
+        statusMentor: u.statusMentor || "NONE",
+        universitas: u.universitas || "Belum diisi",
+        prodi: u.prodi || "-",
+        domisili: u.domisili || "-",
+        totalPoin: Number(u.totalPoin || 0),
+        isLoggedIn: isSelf ? true : Boolean(u.isLoggedIn),
+        lastActive: formatRelativeActive(u.lastActiveAt || Date.now(), Boolean(u.isLoggedIn), isSelf),
+        onboardingCompleted: Boolean(u.onboardingCompleted),
+      });
+    }
 
+    const users = Array.from(mergedByEmail.values()).sort((a, b) => b.id - a.id);
     return NextResponse.json(
       { users },
       { headers: { "Cache-Control": "no-store" } },

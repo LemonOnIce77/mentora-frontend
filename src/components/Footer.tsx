@@ -39,8 +39,15 @@ export default function Footer({ workspace = false }: { workspace?: boolean }) {
             <Image src="/Mentora.svg" alt="" width={26} height={26} /> Mentora
           </Link>
           <nav aria-label="Tautan pendukung" className="flex flex-wrap items-center gap-x-5">
-            {home === '/dashboard' && <Link href="/skills" className={linkStyle}>Katalog keahlian</Link>}
-            {home === '/dashboard' && <Link href="/mentor/apply" className={linkStyle}>Pengajuan mentor</Link>}
+            {(home === '/dashboard' || home === '/matching') && (
+              <Link href="/skills" className={linkStyle}>Katalog keahlian</Link>
+            )}
+            {home === '/dashboard' && (
+              <Link href="/mentor/apply" className={linkStyle}>Pengajuan mentor</Link>
+            )}
+            {home === '/matching' && (
+              <Link href="/dashboard" className={linkStyle}>Dasbor mentor</Link>
+            )}
             <Link href="/faq" className={linkStyle}>FAQ</Link>
             <Link href="/bantuan" className={linkStyle}>Pusat bantuan</Link>
           </nav>

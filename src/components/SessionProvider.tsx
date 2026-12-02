@@ -12,6 +12,7 @@ interface SessionUser {
   fotoProfil?: string | null;
   foto_profil?: string | null;
   role: string;
+  statusMentor?: string;
   onboardingCompleted: boolean;
 }
 

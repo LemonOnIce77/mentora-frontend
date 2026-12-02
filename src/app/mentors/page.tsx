@@ -60,6 +60,10 @@ export default function MentorsListPage() {
         }
         const authData = await authRes.json();
         if (authData?.user) {
+          if (String(authData.user.role || '').toUpperCase() === 'ADMIN') {
+            router.replace('/admin');
+            return;
+          }
           setCurrentUser(authData.user);
         }
 

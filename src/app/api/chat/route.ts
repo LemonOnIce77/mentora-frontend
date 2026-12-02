@@ -37,6 +37,12 @@ export async function GET(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ message: "Autentikasi diperlukan." }, { status: 401 });
   }
+  if ((user.role || "").toUpperCase() === "ADMIN") {
+    return NextResponse.json(
+      { message: "Akun administrator tidak menggunakan fitur obrolan belajar." },
+      { status: 403 },
+    );
+  }
 
   const { searchParams } = new URL(req.url);
   const mine = searchParams.get("mine");
@@ -171,6 +177,12 @@ export async function POST(req: NextRequest) {
   const user = await getAuthUser(req);
   if (!user) {
     return NextResponse.json({ message: "Autentikasi diperlukan." }, { status: 401 });
+  }
+  if ((user.role || "").toUpperCase() === "ADMIN") {
+    return NextResponse.json(
+      { message: "Akun administrator tidak dapat mengirim pesan obrolan belajar." },
+      { status: 403 },
+    );
   }
 
   try {

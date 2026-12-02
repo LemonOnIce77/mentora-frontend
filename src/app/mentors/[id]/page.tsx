@@ -158,6 +158,8 @@ export default function MentorDetailPage() {
     );
   }
 
+  const isAdmin = String(currentUser?.role || '').toUpperCase() === 'ADMIN';
+
   if (notFound || !mentor) {
     return (
       <div className="min-h-screen flex flex-col bg-canvas">
@@ -170,11 +172,11 @@ export default function MentorDetailPage() {
               Akun mentor tidak ditemukan atau belum berstatus aktif terverifikasi.
             </p>
             <Link
-              href="/mentors"
+              href={isAdmin ? '/admin' : '/mentors'}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl action-primary text-xs font-bold transition shadow-xs"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Kembali ke Daftar Mentor</span>
+              <span>{isAdmin ? 'Kembali ke Konsol Admin' : 'Kembali ke Daftar Mentor'}</span>
             </Link>
           </div>
         </div>
@@ -189,19 +191,31 @@ export default function MentorDetailPage() {
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 space-y-6">
         <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-ink shadow-2xs transition hover:border-primary hover:text-primary active:scale-[0.98]"
-          >
-            <ArrowLeft className="w-4 h-4 text-primary" />
-            <span>Kembali ke Dashboard</span>
-          </Link>
-          <Link
-            href="/mentors"
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink-muted shadow-2xs transition hover:text-ink active:scale-[0.98]"
-          >
-            <span>Daftar Mentor</span>
-          </Link>
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-ink shadow-2xs transition hover:border-primary hover:text-primary active:scale-[0.98]"
+            >
+              <ArrowLeft className="w-4 h-4 text-primary" />
+              <span>Kembali ke Konsol Admin</span>
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-ink shadow-2xs transition hover:border-primary hover:text-primary active:scale-[0.98]"
+              >
+                <ArrowLeft className="w-4 h-4 text-primary" />
+                <span>Kembali ke Dashboard</span>
+              </Link>
+              <Link
+                href="/mentors"
+                className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink-muted shadow-2xs transition hover:text-ink active:scale-[0.98]"
+              >
+                <span>Daftar Mentor</span>
+              </Link>
+            </>
+          )}
         </div>
 
         <div className="bg-surface rounded-3xl border border-line shadow-soft-card overflow-hidden">
@@ -339,6 +353,29 @@ export default function MentorDetailPage() {
                         mentor.namaLengkap.trim().toLowerCase()))
               );
 
+              if (isAdmin) {
+                return (
+                  <div className="mt-8 pt-6 border-t border-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-2.5 text-xs text-ink-secondary">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-3 py-1 font-bold text-primary shrink-0">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Mode Tinjauan Admin</span>
+                      </span>
+                      <span className="text-ink-muted">
+                        Akun administrator hanya meninjau profil mentor dan tidak dapat memesan sesi belajar.
+                      </span>
+                    </div>
+                    <Link
+                      href="/admin"
+                      className="action-secondary inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Kembali ke Konsol Admin</span>
+                    </Link>
+                  </div>
+                );
+              }
+
               return (
                 <div className="mt-8 pt-6 border-t border-line flex flex-col sm:flex-row items-center justify-between gap-4">
                   <p className="text-xs text-ink-muted">
@@ -375,11 +412,13 @@ export default function MentorDetailPage() {
         </div>
       </main>
 
-      <BookingModal
-        isOpen={isBookingOpen}
-        onClose={() => setIsBookingOpen(false)}
-        mentor={mentor}
-      />
+      {!isAdmin && (
+        <BookingModal
+          isOpen={isBookingOpen}
+          onClose={() => setIsBookingOpen(false)}
+          mentor={mentor}
+        />
+      )}
 
       <Footer workspace />
     </div>

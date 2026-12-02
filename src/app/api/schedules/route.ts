@@ -61,15 +61,8 @@ export async function GET(req: NextRequest) {
     const rows = await prisma.mentor_schedules.findMany({
       orderBy: [{ tanggal: "asc" }, { jam_mulai: "asc" }],
     });
-    const dbSlots = rows.map(mapDbSlot);
-    const merged = [
-      ...dbSlots,
-      ...scheduleStore.filter((d) => !dbSlots.some((s) => s.id === d.id)),
-    ].sort((a, b) =>
-      `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
-    );
     return NextResponse.json(
-      { slots: merged },
+      { slots: rows.map(mapDbSlot) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (dbErr) {
@@ -101,6 +94,12 @@ export async function POST(req: NextRequest) {
   const user = await getAuthUser(req);
   if (!user) {
     return NextResponse.json({ message: "Autentikasi diperlukan." }, { status: 401 });
+  }
+  if ((user.role || "").toUpperCase() === "ADMIN") {
+    return NextResponse.json(
+      { message: "Akun administrator tidak dapat membuat jadwal mengajar." },
+      { status: 403 },
+    );
   }
 
   try {
@@ -203,6 +202,12 @@ export async function PATCH(req: NextRequest) {
   const user = await getAuthUser(req);
   if (!user) {
     return NextResponse.json({ message: "Autentikasi diperlukan." }, { status: 401 });
+  }
+  if ((user.role || "").toUpperCase() === "ADMIN") {
+    return NextResponse.json(
+      { message: "Akun administrator tidak dapat mengubah jadwal mengajar pribadi." },
+      { status: 403 },
+    );
   }
 
   try {

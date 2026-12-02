@@ -355,7 +355,7 @@ export async function GET(req: NextRequest) {
 
     const destination = accountHome(safeUser);
     const finalPath =
-      destination === "/dashboard" && tujuan === "sekitar"
+      destination === "/matching" && tujuan === "sekitar"
         ? "/matching?sekitar=1"
         : destination;
 

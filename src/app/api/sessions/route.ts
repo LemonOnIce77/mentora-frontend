@@ -189,6 +189,12 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ message: "Tidak terautentikasi." }, { status: 401 });
   }
+  if ((user.role || "").toUpperCase() === "ADMIN") {
+    return NextResponse.json(
+      { message: "Akun administrator tidak dapat memesan sesi belajar." },
+      { status: 403 },
+    );
+  }
 
   try {
     const body = await req.json();

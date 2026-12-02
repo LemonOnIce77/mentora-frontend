@@ -58,6 +58,10 @@ export default function SkillManagementPage() {
       }
 
       const data = await authRes.json();
+      if (String(data?.user?.role || '').toUpperCase() === 'ADMIN') {
+        router.replace('/admin');
+        return;
+      }
       const learnSet = new Set<string>();
       const teachSet = new Set<string>();
 

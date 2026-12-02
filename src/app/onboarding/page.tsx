@@ -86,6 +86,10 @@ export default function OnboardingPage() {
         const user = data.profile;
 
         if (!active || !user) return;
+        if (String(user.role || '').toUpperCase() === 'ADMIN') {
+          router.replace('/admin');
+          return;
+        }
 
         setNamaLengkap(user.namaLengkap ?? "");
         setNamaPanggilan(user.namaPanggilan ?? "");

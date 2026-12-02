@@ -58,6 +58,10 @@ export default function ProfilePage() {
       const data = await res.json();
       const p = data.profile;
       if (p) {
+        if (String(p.role || '').toUpperCase() === 'ADMIN') {
+          router.replace('/admin');
+          return;
+        }
         setNamaLengkap(p.namaLengkap || "");
         setNamaPanggilan(p.namaPanggilan || "");
         setEmail(p.email || "");

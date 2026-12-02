@@ -68,6 +68,10 @@ export default function MentorApplyPage() {
       }
 
       const data = await res.json();
+      if (String(data?.user?.role || '').toUpperCase() === 'ADMIN') {
+        router.replace('/admin');
+        return;
+      }
       const teachSet = new Set<string>();
 
       if (data && data.user) {

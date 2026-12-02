@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { approvalCount, mentorIdentity } from '@/lib/mentor-eligibility';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
-import { DEFAULT_COMMUNITY_MENTORS } from '@/lib/community-mentors';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +18,21 @@ export async function GET(req: NextRequest) {
     const authUser = await getAuthUser(req);
     if (!authUser) {
       return NextResponse.json({ message: 'Autentikasi diperlukan.' }, { status: 401 });
+    }
+    if ((authUser.role || '').toUpperCase() === 'ADMIN') {
+      return NextResponse.json(
+        { message: 'Fitur Cari Partner tidak digunakan oleh akun administrator.' },
+        { status: 403 }
+      );
+    }
+    const isVerifiedMentorAccount =
+      (authUser.role || '').toLowerCase() === 'mentor' ||
+      authUser.statusMentor === 'APPROVED';
+    if (!isVerifiedMentorAccount) {
+      return NextResponse.json(
+        { message: 'Fitur Cari Partner khusus untuk akun Mentor terverifikasi.' },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(req.url);
@@ -63,22 +77,15 @@ export async function GET(req: NextRequest) {
         .filter(Boolean);
     }
 
-    // Kasus Tepi FR-08 SCRUM-136: Hanya gagal jika sama sekali tidak memiliki skill (baik teach maupun learn)
-    if (taughtSkills.length === 0 && learnSkills.length === 0) {
-      return NextResponse.json({
-        success: false,
-        missing_skills: true,
-        message: 'Pengguna tanpa data skill diarahkan melengkapi skill terlebih dahulu.',
-        matches: [],
-      }, { status: 422 });
-    }
+    const missingSkills = taughtSkills.length === 0 && learnSkills.length === 0;
 
-    // Ambil daftar kandidat pengguna lain
+    // Ambil daftar kandidat pengguna nyata (Mentee & sesama Mentor, tanpa Admin dan tanpa akun dummy)
     let candidates: any[] = [];
     try {
       candidates = await (p.users || p.user)?.findMany({
         where: {
           id: { not: currentUserId },
+          role: { notIn: ['Admin', 'ADMIN'] },
         },
         include: {
           _count: approvalCount,
@@ -89,28 +96,6 @@ export async function GET(req: NextRequest) {
       }) || [];
     } catch {
       candidates = [];
-    }
-
-    // Fallback kandidat komunitas jika database pengguna lain belum terisi
-    if (!candidates.length) {
-      candidates = DEFAULT_COMMUNITY_MENTORS.filter((m) => m.id !== Number(currentUserId)).map((m) => ({
-        id: BigInt(m.id),
-        nama_lengkap: m.namaLengkap,
-        nama_panggilan: m.namaPanggilan,
-        universitas: m.universitas,
-        prodi: m.prodi,
-        domisili: m.domisili,
-        foto_profil: m.fotoProfil,
-        role: m.role,
-        mode_sesi: m.modeSesi,
-        latitude: -6.9740 + Math.random() * 0.01,
-        longitude: 107.6303 + Math.random() * 0.01,
-        user_skills: m.skills.map((s: any) => ({
-          type: 'teach',
-          skills: { nama_skill: s.skill.namaSkill },
-        })),
-        _count: { mentor_applications: 1 },
-      }));
     }
 
     const userLat = Number((authUser as any).latitude ?? -6.9740);
@@ -137,11 +122,14 @@ export async function GET(req: NextRequest) {
       );
 
       const isTwoWay = theyTeachMe.length > 0 && iTeachThem.length > 0;
-      let score = isTwoWay
-        ? 75 + Math.min(20, (theyTeachMe.length + iTeachThem.length) * 5)
-        : 50 + Math.min(25, Math.max(theyTeachMe.length, iTeachThem.length) * 8);
+      let score = missingSkills
+        ? 50
+        : isTwoWay
+          ? 75 + Math.min(20, (theyTeachMe.length + iTeachThem.length) * 5)
+          : 50 + Math.min(25, Math.max(theyTeachMe.length, iTeachThem.length) * 8);
 
-      const isVerified = mentorIdentity(cand).statusMentor === 'APPROVED';
+      const identity = mentorIdentity(cand);
+      const isVerified = identity.statusMentor === 'APPROVED';
       if (isVerified) score = Math.min(99, score + 5);
 
       const candLat = Number(cand.latitude ?? userLat + (idx + 1) * 0.003);
@@ -152,10 +140,11 @@ export async function GET(req: NextRequest) {
         id: String(cand.id),
         namaLengkap: cand.nama_lengkap || cand.namaLengkap || 'Mahasiswa',
         namaPanggilan: cand.nama_panggilan || cand.namaPanggilan,
-        universitas: cand.universitas || 'Universitas Telkom',
-        prodi: cand.prodi || 'Informatika',
+        universitas: cand.universitas || 'Universitas belum diatur',
+        prodi: cand.prodi || 'Program studi belum diatur',
         domisili: cand.domisili || 'Lokasi belum diatur',
         fotoProfil: cand.foto_profil || cand.fotoProfil,
+        role: isVerified ? 'Mentor' : 'Mentee',
         isVerifiedMentor: isVerified,
         matchScore: score,
         isTwoWay,
@@ -163,8 +152,8 @@ export async function GET(req: NextRequest) {
         longitude: candLng,
         distanceKm: dist,
         modeSesi: cand.mode_sesi || cand.modeSesi || 'Fleksibel',
-        skillsDitawarkan: theyTeachMe.length ? theyTeachMe : (cTeach.length ? cTeach : learnSkills.slice(0, 2)),
-        skillsDibutuhkan: iTeachThem.length ? iTeachThem : (cLearn.length ? cLearn : taughtSkills.slice(0, 2)),
+        skillsDitawarkan: theyTeachMe.length ? theyTeachMe : cTeach,
+        skillsDibutuhkan: iTeachThem.length ? iTeachThem : cLearn,
       };
     });
 
@@ -181,6 +170,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      missing_skills: missingSkills,
       total: filteredMatches.length,
       matches: filteredMatches,
     });

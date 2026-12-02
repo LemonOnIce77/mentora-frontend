@@ -212,6 +212,10 @@ export default function ChatPage() {
           router.replace('/auth');
           return;
         }
+        if (String(data.user.role || '').toUpperCase() === 'ADMIN') {
+          router.replace('/admin');
+          return;
+        }
 
         const currentId = String(data.user.id);
         const currentEmail = String(data.user.email || '').toLowerCase().trim();

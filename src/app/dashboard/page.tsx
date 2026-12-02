@@ -203,109 +203,6 @@ const PAGE_INTRO_COPY: Record<string, { title: string; sub: string }> = {
   },
 };
 
-const JIRO_SAMPLE_MENTORS: MentorUser[] = [
-  {
-    id: 901,
-    namaLengkap: "Rangga Pratama",
-    namaPanggilan: "Rangga",
-    universitas: "Universitas Telkom",
-    prodi: "Teknik Informatika",
-    semester: "6",
-    domisili: "Bandung",
-    modeSesi: "Online",
-    bio: "Fokus ke struktur data, algoritma, dan persiapan technical interview untuk magang pertama kamu.",
-    totalPoin: 41,
-    statusMentor: "APPROVED",
-    skills: [
-      { id: 101, skill: { id: 1, namaSkill: "Programming", kategori: "Teknologi" } },
-      { id: 102, skill: { id: 2, namaSkill: "Data Analysis", kategori: "Data" } },
-    ],
-  },
-  {
-    id: 902,
-    namaLengkap: "Alya Syahrani",
-    namaPanggilan: "Alya",
-    universitas: "Universitas Telkom",
-    prodi: "Desain Komunikasi Visual",
-    semester: "4",
-    domisili: "Bandung",
-    modeSesi: "Online",
-    bio: "Membantu menyusun case study portofolio UI/UX dari riset kecil sampai prototipe yang rapi di Figma.",
-    totalPoin: 33,
-    statusMentor: "APPROVED",
-    skills: [
-      { id: 103, skill: { id: 3, namaSkill: "UI/UX Design", kategori: "Desain" } },
-    ],
-  },
-  {
-    id: 903,
-    namaLengkap: "Bima Saputra",
-    namaPanggilan: "Bima",
-    universitas: "Institut Teknologi Sepuluh Nopember",
-    prodi: "Teknik Informatika",
-    semester: "5",
-    domisili: "Surabaya",
-    modeSesi: "Online",
-    bio: "Ngulik React, API, dan deployment. Senang menemani teman yang baru pertama kali membangun aplikasi web utuh.",
-    totalPoin: 18,
-    statusMentor: "APPROVED",
-    skills: [
-      { id: 104, skill: { id: 4, namaSkill: "Web Development", kategori: "Teknologi" } },
-      { id: 105, skill: { id: 1, namaSkill: "Programming", kategori: "Teknologi" } },
-    ],
-  },
-  {
-    id: 904,
-    namaLengkap: "Dinda Maharani",
-    namaPanggilan: "Dinda",
-    universitas: "Universitas Airlangga",
-    prodi: "Statistika",
-    semester: "6",
-    domisili: "Surabaya",
-    modeSesi: "Online",
-    bio: "Mengolah data skripsi dengan Python dan SPSS, dari membersihkan data sampai membaca hasilnya dengan jujur.",
-    totalPoin: 27,
-    statusMentor: "APPROVED",
-    skills: [
-      { id: 106, skill: { id: 2, namaSkill: "Data Analysis", kategori: "Data" } },
-    ],
-  },
-  {
-    id: 905,
-    namaLengkap: "Fajar Nugroho",
-    namaPanggilan: "Fajar",
-    universitas: "Universitas Brawijaya",
-    prodi: "Sistem Informasi",
-    semester: "5",
-    domisili: "Malang",
-    modeSesi: "Online",
-    bio: "Menjembatani desain dan kode: dari wireframe Figma menjadi antarmuka web yang responsif dan rapi.",
-    totalPoin: 15,
-    statusMentor: "APPROVED",
-    skills: [
-      { id: 107, skill: { id: 4, namaSkill: "Web Development", kategori: "Teknologi" } },
-      { id: 108, skill: { id: 3, namaSkill: "UI/UX Design", kategori: "Desain" } },
-    ],
-  },
-  {
-    id: 906,
-    namaLengkap: "Kirana Dewi",
-    namaPanggilan: "Kirana",
-    universitas: "Universitas Gadjah Mada",
-    prodi: "Ilmu Komputer",
-    semester: "6",
-    domisili: "Yogyakarta",
-    modeSesi: "Online",
-    bio: "Pemrograman Python untuk pemula dan visualisasi data yang enak dibaca saat sidang maupun presentasi kelas.",
-    totalPoin: 36,
-    statusMentor: "APPROVED",
-    skills: [
-      { id: 109, skill: { id: 1, namaSkill: "Programming", kategori: "Teknologi" } },
-      { id: 110, skill: { id: 2, namaSkill: "Data Analysis", kategori: "Data" } },
-    ],
-  },
-];
-
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -623,7 +520,7 @@ export default function DashboardPage() {
       const authData = await authRes.json();
       const authUser = authData.user ?? {};
 
-      if (authUser.role === "Admin") {
+      if (String(authUser.role || "").toUpperCase() === "ADMIN") {
         router.replace("/admin");
         return;
       }
@@ -743,11 +640,7 @@ export default function DashboardPage() {
         const data = await response.json();
         if (isSubscribed) {
           const loaded = (data.mentors || []) as MentorUser[];
-          const combined =
-            loaded.length > 0
-              ? loaded
-              : JIRO_SAMPLE_MENTORS;
-          setMentors(combined);
+          setMentors(loaded);
           setMentorListState("ready");
         }
       } catch {
@@ -1497,7 +1390,10 @@ export default function DashboardPage() {
                   <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-ink-muted sm:text-sm">
                     {hasActiveFilter
                       ? "Coba kata kunci lain atau hapus filter keahlian untuk melihat seluruh mentor."
-                      : "Kamu juga bisa mencari teman belajar melalui pencocokan partner."}
+                      : user.role.toLowerCase() === "mentor" ||
+                          user.statusMentor === "APPROVED"
+                        ? "Kamu juga bisa mencari mentee atau sesama mentor melalui Cari Partner."
+                        : "Belum ada mentor terverifikasi lainnya saat ini. Pantau berkala atau ajukan dirimu sebagai mentor."}
                   </p>
                   <div className="mt-5">
                     {hasActiveFilter ? (
@@ -1513,12 +1409,20 @@ export default function DashboardPage() {
                       >
                         Hapus filter pencarian
                       </button>
-                    ) : (
+                    ) : user.role.toLowerCase() === "mentor" ||
+                      user.statusMentor === "APPROVED" ? (
                       <Link
                         href="/matching"
                         className="action-primary inline-flex min-h-10 items-center rounded-full px-5 text-xs font-bold transition-colors"
                       >
                         Cari partner belajar
+                      </Link>
+                    ) : (
+                      <Link
+                        href="/dashboard?tab=apply"
+                        className="action-primary inline-flex min-h-10 items-center rounded-full px-5 text-xs font-bold transition-colors"
+                      >
+                        Ajukan jadi mentor
                       </Link>
                     )}
                   </div>
