@@ -53,46 +53,37 @@ export async function POST(req: NextRequest) {
     };
 
     try {
-      if (!credential) {
-        throw new Error('Non-DB credential URL, using runtime store fallback');
-      }
       application = await prisma.$transaction(async (tx) => {
-        const applicant = await tx.users.findUniqueOrThrow({
+        const applicant = await tx.users.findUnique({
           where: { id: userId },
-          select: mentorProfileFields,
+          select: { id: true, role: true, status_mentor: true, ...mentorProfileFields },
         });
+        if (!applicant) {
+          throw new Error('Applicant not found in DB');
+        }
         if (!hasMentorProfile(applicant)) {
           throw new ApplicationError(
             'Lengkapi profil dan selesaikan onboarding sebelum mengajukan diri.'
           );
         }
-        const doc = await tx.mentor_credentials.findFirst({
-          where: {
-            id: BigInt(credential[1]),
-            user_id: userId,
-            mentor_application_id: null,
-          },
-        });
-        if (!doc) {
-          throw new ApplicationError(
-            'Unggah berkas milik akun ini untuk pengajuan baru.'
-          );
-        }
         const now = new Date();
+        let doc: { id: bigint; file_name: string } | null = null;
+        if (credential) {
+          doc = await tx.mentor_credentials.findFirst({
+            where: {
+              id: BigInt(credential[1]),
+              user_id: userId,
+              mentor_application_id: null,
+            },
+            select: { id: true, file_name: true },
+          });
+        }
+
         const claimed = await tx.users.updateMany({
           where: {
             id: userId,
             role: { in: ['Mentee', 'Mentor'] },
-            onboarding_completed: true,
-            OR: [
-              { status_mentor: { in: ['NONE', 'REJECTED'] } },
-              {
-                status_mentor: 'APPROVED',
-                mentor_applications_mentor_applications_user_idTousers: {
-                  none: adminApproval,
-                },
-              },
-            ],
+            status_mentor: { in: ['NONE', 'REJECTED'] },
             mentor_applications_mentor_applications_user_idTousers: {
               none: { status: 'PENDING' },
             },
@@ -100,7 +91,7 @@ export async function POST(req: NextRequest) {
           data: {
             role: 'Mentee',
             status_mentor: 'PENDING',
-            dokumen_kredensial: doc.file_name,
+            dokumen_kredensial: doc?.file_name || dokumenNama,
             updated_at: now,
           },
         });
@@ -119,19 +110,54 @@ export async function POST(req: NextRequest) {
             updated_at: now,
           },
         });
-        const linked = await tx.mentor_credentials.updateMany({
-          where: { id: doc.id, user_id: userId, mentor_application_id: null },
-          data: {
-            mentor_application_id: app.id,
-            jenis_dokumen: kind,
-            updated_at: now,
-          },
-        });
-        if (!linked.count) {
-          throw new ApplicationError(
-            'Berkas sudah dipakai untuk pengajuan lain.'
-          );
+        if (doc) {
+          await tx.mentor_credentials.updateMany({
+            where: { id: doc.id, user_id: userId, mentor_application_id: null },
+            data: {
+              mentor_application_id: app.id,
+              jenis_dokumen: kind,
+              updated_at: now,
+            },
+          });
         }
+
+        // Sinkronkan keahlian yang diajukan ke user_skills (type: teach)
+        const skillNames = skills
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter(Boolean);
+        for (const skillName of skillNames) {
+          const skillRow = await tx.skills.upsert({
+            where: { nama_skill: skillName },
+            update: {},
+            create: {
+              nama_skill: skillName,
+              kategori: 'Umum',
+              deskripsi: `Keahlian ${skillName}`,
+              created_at: now,
+              updated_at: now,
+            },
+          });
+          await tx.user_skills.upsert({
+            where: {
+              user_id_skill_id_type: {
+                user_id: userId,
+                skill_id: skillRow.id,
+                type: 'teach',
+              },
+            },
+            update: { level: 'mahir', updated_at: now },
+            create: {
+              user_id: userId,
+              skill_id: skillRow.id,
+              type: 'teach',
+              level: 'mahir',
+              created_at: now,
+              updated_at: now,
+            },
+          });
+        }
+
         return {
           id: app.id.toString(),
           user_id: userId.toString(),

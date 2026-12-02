@@ -374,29 +374,34 @@ export default function DashboardPage() {
       return;
     }
     try {
+      const res = await fetch("/api/sessions", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const serverSessions: BookedSession[] = Array.isArray(data.sessions)
+          ? data.sessions
+          : [];
+        const filtered = serverSessions
+          .filter((s) => isSessionForUser(s, targetUser))
+          .sort((a, b) =>
+            (b.createdAt || "").localeCompare(a.createdAt || ""),
+          );
+        setBookedSessions(filtered);
+        try {
+          localStorage.setItem("mentora_booked_sessions", JSON.stringify(filtered));
+        } catch {
+          // ignore storage quota errors
+        }
+        return;
+      }
+    } catch {
+      // Fallback ke cache lokal hanya saat jaringan offline
+    }
+
+    try {
       const localRaw: BookedSession[] = JSON.parse(
         localStorage.getItem("mentora_booked_sessions") || "[]",
       );
-      let serverSessions: BookedSession[] = [];
-      try {
-        const res = await fetch("/api/sessions", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          serverSessions = Array.isArray(data.sessions) ? data.sessions : [];
-        }
-      } catch {
-        // fallback localStorage
-      }
-
-      const mergedMap = new Map<string, BookedSession>();
-      [...(Array.isArray(localRaw) ? localRaw : []), ...serverSessions].forEach(
-        (item) => {
-          if (item && item.id) mergedMap.set(item.id, item);
-        },
-      );
-
-      // ISOLASI KETAT: Hanya tampilkan sesi milik akun yang sedang login (sebagai Mentee atau Mentor yang dituju)
-      const filtered = Array.from(mergedMap.values())
+      const filtered = (Array.isArray(localRaw) ? localRaw : [])
         .filter((s) => isSessionForUser(s, targetUser))
         .sort((a, b) =>
           (b.createdAt || "").localeCompare(a.createdAt || ""),
@@ -408,30 +413,58 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    if (user) {
-      void loadBookedSessions(user);
-    }
-  }, [isBookingOpen, user?.id]);
+    if (!user) return;
+    void loadBookedSessions(user);
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        void loadBookedSessions(user);
+      }
+    };
+
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+
+    const pollInterval =
+      activeTab === "sessions"
+        ? window.setInterval(() => {
+            void loadBookedSessions(user);
+          }, 10_000)
+        : null;
+
+    return () => {
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      if (pollInterval !== null) window.clearInterval(pollInterval);
+    };
+  }, [isBookingOpen, user?.id, activeTab]);
 
   const handleCancelSession = async (sessionId: string) => {
     if (
-      confirm(
+      !confirm(
         "Apakah kamu yakin ingin membatalkan reservasi sesi belajar ini?",
       )
     ) {
-      try {
-        const allRaw: BookedSession[] = JSON.parse(
-          localStorage.getItem("mentora_booked_sessions") || "[]",
-        );
-        const updatedRaw = allRaw.filter((s) => s.id !== sessionId);
-        localStorage.setItem("mentora_booked_sessions", JSON.stringify(updatedRaw));
-      } catch {
-        // ignore
-      }
-      setBookedSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      fetch(`/api/sessions?id=${encodeURIComponent(sessionId)}`, {
+      return;
+    }
+
+    const previous = bookedSessions;
+    setBookedSessions((prev) => prev.filter((s) => s.id !== sessionId));
+
+    try {
+      const res = await fetch(`/api/sessions?id=${encodeURIComponent(sessionId)}`, {
         method: "DELETE",
-      }).catch(() => {});
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setBookedSessions(previous);
+        alert(err.message || "Gagal membatalkan sesi di server. Silakan coba lagi.");
+        return;
+      }
+      await loadBookedSessions(user);
+    } catch {
+      setBookedSessions(previous);
+      alert("Koneksi bermasalah saat membatalkan sesi.");
     }
   };
 
@@ -439,25 +472,30 @@ export default function DashboardPage() {
     sessionId: string,
     newStatus: "CONFIRMED" | "REJECTED",
   ) => {
-    try {
-      const allRaw: BookedSession[] = JSON.parse(
-        localStorage.getItem("mentora_booked_sessions") || "[]",
-      );
-      const updatedRaw = allRaw.map((s) =>
-        s.id === sessionId ? { ...s, status: newStatus } : s,
-      );
-      localStorage.setItem("mentora_booked_sessions", JSON.stringify(updatedRaw));
-    } catch {
-      // ignore
-    }
+    const previous = bookedSessions;
     setBookedSessions((prev) =>
       prev.map((s) => (s.id === sessionId ? { ...s, status: newStatus } : s)),
     );
-    fetch("/api/sessions", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: sessionId, status: newStatus }),
-    }).catch(() => {});
+
+    try {
+      const res = await fetch("/api/sessions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: sessionId, status: newStatus }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setBookedSessions(previous);
+        alert(err.message || "Gagal memperbarui status sesi di server. Muat ulang halaman dan coba lagi.");
+        return;
+      }
+
+      await loadBookedSessions(user);
+    } catch {
+      setBookedSessions(previous);
+      alert("Koneksi bermasalah saat menyimpan keputusan sesi.");
+    }
   };
 
   // Mentors list state
@@ -700,17 +738,15 @@ export default function DashboardPage() {
     const load = async () => {
       setMentorListState("loading");
       try {
-        const response = await fetch("/api/mentor/list");
+        const response = await fetch("/api/mentor/list", { cache: "no-store" });
         if (!response.ok) throw new Error("Daftar mentor belum bisa dimuat.");
         const data = await response.json();
         if (isSubscribed) {
           const loaded = (data.mentors || []) as MentorUser[];
-          const combined = [
-            ...loaded,
-            ...JIRO_SAMPLE_MENTORS.filter(
-              (sample) => !loaded.some((m) => m.id === sample.id),
-            ),
-          ];
+          const combined =
+            loaded.length > 0
+              ? loaded
+              : JIRO_SAMPLE_MENTORS;
           setMentors(combined);
           setMentorListState("ready");
         }
@@ -723,6 +759,36 @@ export default function DashboardPage() {
       isSubscribed = false;
     };
   }, [activeTab, user?.id, mentorListRetry]);
+
+  useEffect(() => {
+    if (!user || activeTab !== "apply") return;
+    let active = true;
+    const syncStatus = async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const data = await res.json();
+        const latest = data?.user;
+        if (!latest || !active) return;
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                role: latest.role ?? prev.role,
+                statusMentor: latest.statusMentor ?? prev.statusMentor,
+                totalPoin: Number(latest.totalPoin ?? prev.totalPoin),
+              }
+            : prev,
+        );
+      } catch {
+        // ignore silent refresh error
+      }
+    };
+    void syncStatus();
+    return () => {
+      active = false;
+    };
+  }, [activeTab, user?.id]);
 
   useEffect(() => {
     if (user?.role === "Admin") {

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifiedMentor } from '@/lib/mentor-eligibility';
 import { prisma } from '@/lib/prisma';
+import { getAuthUser } from '@/lib/auth';
+import { DEFAULT_COMMUNITY_MENTORS } from '@/lib/community-mentors';
+import { resolveRuntimeUserById } from '@/lib/runtime-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,9 +15,13 @@ export async function GET(
     return NextResponse.json({ message: 'ID mentor tidak valid.' }, { status: 400 });
   }
 
+  const requester = await getAuthUser(req).catch(() => null);
+  const isSelf = Boolean(requester && Number(requester.id) === id);
+  const isAdmin = Boolean(requester && (requester.role || '').toUpperCase() === 'ADMIN');
+
   try {
-    const user = await prisma.users.findFirst({
-      where: { id: BigInt(id), ...verifiedMentor },
+    const user = await prisma.users.findUnique({
+      where: { id: BigInt(id) },
       include: {
         user_skills: {
           include: { skills: true },
@@ -24,44 +30,133 @@ export async function GET(
     });
 
     if (user) {
-      const skills = (user.user_skills || []).map((us: {
-        id: bigint;
-        type: string;
-        level: string;
-        skills: { id: bigint; nama_skill: string; kategori: string | null };
-      }) => ({
-        id: Number(us.id),
-        tipe: us.type,
-        level: us.level,
-        skill: {
-          id: Number(us.skills.id),
-          namaSkill: us.skills.nama_skill,
-          kategori: us.skills.kategori || 'Umum',
-        },
-      }));
+      const isVerified =
+        user.status_mentor === 'APPROVED' ||
+        (user.role || '').toLowerCase() === 'mentor';
 
-      const mentor = {
-        id: Number(user.id),
-        namaLengkap: user.nama_lengkap,
-        namaPanggilan: user.nama_panggilan || '',
-        email: user.email,
-        universitas: user.universitas || '',
-        prodi: user.prodi || '',
-        semester: user.semester || '',
-        domisili: user.domisili || '',
-        bio: user.bio || '',
-        fotoProfil: user.foto_profil || '',
-        totalPoin: user.total_poin,
-        modeSesi: user.mode_sesi,
-        statusMentor: user.status_mentor,
-        skills,
-      };
+      if (isVerified || isSelf || isAdmin) {
+        const teachSkills = (user.user_skills || []).filter(
+          (us) => String(us.type).toLowerCase() === 'teach'
+        );
+        const skillsSource = teachSkills.length > 0 ? teachSkills : user.user_skills || [];
 
-      return NextResponse.json({ success: true, mentor });
+        const skills = skillsSource.map((us) => ({
+          id: Number(us.id),
+          tipe: String(us.type).toUpperCase(),
+          level: us.level,
+          skill: {
+            id: Number(us.skills.id),
+            namaSkill: us.skills.nama_skill,
+            kategori: us.skills.kategori || 'Umum',
+          },
+        }));
+
+        const mentor = {
+          id: Number(user.id),
+          namaLengkap: user.nama_lengkap,
+          namaPanggilan: user.nama_panggilan || '',
+          email: user.email,
+          universitas: user.universitas || '',
+          prodi: user.prodi || '',
+          semester: user.semester || '',
+          domisili: user.domisili || '',
+          bio: user.bio || '',
+          fotoProfil: user.foto_profil || '',
+          totalPoin: user.total_poin,
+          modeSesi: user.mode_sesi,
+          role: isVerified ? 'Mentor' : user.role,
+          statusMentor: isVerified ? 'APPROVED' : user.status_mentor,
+          skills,
+        };
+
+        return NextResponse.json(
+          { success: true, mentor },
+          { headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
     }
   } catch (error) {
-    console.error('Profil mentor gagal dimuat:', error);
-    return NextResponse.json({ message: 'Gagal memuat mentor.' }, { status: 500 });
+    console.warn('Profil mentor DB lookup fallback:', error);
   }
+
+  // Fallback 1: Jika pengguna sedang melihat profil mentor miliknya sendiri
+  if (
+    isSelf &&
+    requester &&
+    (requester.statusMentor === 'APPROVED' ||
+      (requester.role || '').toLowerCase() === 'mentor')
+  ) {
+    return NextResponse.json(
+      {
+        success: true,
+        mentor: {
+          id: Number(requester.id),
+          namaLengkap: requester.namaLengkap || '',
+          namaPanggilan: requester.namaPanggilan || '',
+          email: requester.email || '',
+          universitas: requester.universitas || '',
+          prodi: requester.prodi || '',
+          semester: requester.semester || '',
+          domisili: requester.domisili || '',
+          bio: requester.bio || '',
+          fotoProfil: requester.fotoProfil || '',
+          totalPoin: Number(requester.totalPoin || 0),
+          modeSesi: requester.modeSesi || 'Fleksibel',
+          role: 'Mentor',
+          statusMentor: 'APPROVED',
+          skills: Array.isArray(requester.skills) ? requester.skills : [],
+        },
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  // Fallback 2: Runtime store atau direktori mentor komunitas bawaan
+  const runtimeUser = resolveRuntimeUserById(id);
+  if (
+    runtimeUser &&
+    (runtimeUser.statusMentor === 'APPROVED' ||
+      runtimeUser.role === 'Mentor' ||
+      isSelf ||
+      isAdmin)
+  ) {
+    return NextResponse.json(
+      {
+        success: true,
+        mentor: {
+          id: Number(runtimeUser.id),
+          namaLengkap: runtimeUser.namaLengkap,
+          namaPanggilan: runtimeUser.namaPanggilan || '',
+          email: runtimeUser.email,
+          universitas: runtimeUser.universitas || '',
+          prodi: runtimeUser.prodi || '',
+          semester: runtimeUser.semester || '',
+          domisili: runtimeUser.domisili || '',
+          bio: runtimeUser.bio || '',
+          fotoProfil: runtimeUser.fotoProfil || '',
+          totalPoin: runtimeUser.totalPoin || 0,
+          modeSesi: runtimeUser.modeSesi || 'Fleksibel',
+          role: 'Mentor',
+          statusMentor: 'APPROVED',
+          skills: (runtimeUser.skills || []).map((s) => ({
+            id: s.id,
+            tipe: s.tipe,
+            level: s.level,
+            skill: s.skill,
+          })),
+        },
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  const community = DEFAULT_COMMUNITY_MENTORS.find((m) => Number(m.id) === id);
+  if (community) {
+    return NextResponse.json(
+      { success: true, mentor: community },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   return NextResponse.json({ message: 'Mentor tidak ditemukan.' }, { status: 404 });
 }

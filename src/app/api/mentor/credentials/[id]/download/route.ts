@@ -15,9 +15,11 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   });
   if (!doc) return new Response(null, { status: 404 });
   try {
-    const bytes = await readFile(credentialPath(doc.user_id, doc.file_path));
+    const bytes = doc.file_data
+      ? Buffer.from(doc.file_data)
+      : await readFile(credentialPath(doc.user_id, doc.file_path));
     return new Response(new Uint8Array(bytes), { headers: {
-      'Content-Type': doc.mime_type, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(doc.file_name)}`,
+      'Content-Type': doc.mime_type, 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(doc.file_name)}`,
       'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
     } });
   } catch {

@@ -18,29 +18,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const store = getRuntimeStore();
-    const byId = new Map<number, VaultMentorApplication>();
-
-    // 1. Runtime store applications
-    for (const app of store.applications) {
-      byId.set(Number(app.id), app);
-    }
-
-    // 2. App Vault applications (menjamin pengajuan dari browser tetap terbaca walau Vercel cold-start)
-    const vaultApps = readAppVault(req);
-    for (const vApp of vaultApps) {
-      const existing = byId.get(Number(vApp.id));
-      if (!existing) {
-        byId.set(Number(vApp.id), vApp);
-      } else {
-        // Jika sudah ditinjau di salah satu sumber, hormati status finalnya
-        if (existing.status === 'PENDING' && vApp.status !== 'PENDING') {
-          byId.set(Number(vApp.id), vApp);
-        }
-      }
-    }
-
-    // 3. Database applications jika DB online
+    // 1. Utamakan Database MySQL sebagai sumber otoritatif ketika online
     try {
       const rows = await prisma.mentor_applications.findMany({
         orderBy: { id: 'desc' },
@@ -63,37 +41,53 @@ export async function GET(req: NextRequest) {
         },
       });
 
-      if (rows && rows.length > 0) {
-        for (const row of rows) {
-          const person = row.users_mentor_applications_user_idTousers;
-          const doc = row.mentor_credentials[0];
-          byId.set(Number(row.id), {
-            id: Number(row.id),
-            userId: Number(row.user_id),
-            skillsOffered: row.bidang_keahlian,
-            pengalamanMengajar: row.alasan_mengajar,
-            dokumenNama: doc?.file_name ?? '',
-            dokumenUrl: doc ? credentialUrl(doc.id) : '',
-            status: row.status as any,
-            catatanAdmin: row.catatan_admin,
-            createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
-            reviewedAt: row.reviewed_at ? new Date(row.reviewed_at).toISOString() : null,
-            reviewedBy: row.reviewed_by?.toString() ?? null,
-            user: {
-              id: Number(row.user_id),
-              namaLengkap: person.nama_lengkap,
-              email: person.email,
-              universitas: person.universitas || '-',
-              prodi: person.prodi || '-',
-              semester: person.semester || '-',
-              domisili: person.domisili || '-',
-              statusMentor: person.status_mentor,
-            },
-          });
-        }
-      }
+      const dbApps: VaultMentorApplication[] = rows.map((row) => {
+        const person = row.users_mentor_applications_user_idTousers;
+        const doc = row.mentor_credentials[0];
+        return {
+          id: Number(row.id),
+          userId: Number(row.user_id),
+          skillsOffered: row.bidang_keahlian,
+          pengalamanMengajar: row.alasan_mengajar,
+          dokumenNama: doc?.file_name ?? '',
+          dokumenUrl: doc ? credentialUrl(doc.id) : '',
+          status: row.status as any,
+          catatanAdmin: row.catatan_admin,
+          createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+          reviewedAt: row.reviewed_at ? new Date(row.reviewed_at).toISOString() : null,
+          reviewedBy: row.reviewed_by?.toString() ?? null,
+          user: {
+            id: Number(row.user_id),
+            namaLengkap: person.nama_lengkap,
+            email: person.email,
+            universitas: person.universitas || '-',
+            prodi: person.prodi || '-',
+            semester: person.semester || '-',
+            domisili: person.domisili || '-',
+            statusMentor: person.status_mentor,
+          },
+        };
+      });
+
+      return NextResponse.json(
+        { applications: dbApps },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
     } catch (dbErr) {
       console.warn('Prisma applications query fallback (using runtime & app vault):', dbErr);
+    }
+
+    const store = getRuntimeStore();
+    const byId = new Map<number, VaultMentorApplication>();
+    for (const app of store.applications) {
+      byId.set(Number(app.id), app);
+    }
+    const vaultApps = readAppVault(req);
+    for (const vApp of vaultApps) {
+      const existing = byId.get(Number(vApp.id));
+      if (!existing || (existing.status === 'PENDING' && vApp.status !== 'PENDING')) {
+        byId.set(Number(vApp.id), vApp);
+      }
     }
 
     const applications = Array.from(byId.values()).sort(

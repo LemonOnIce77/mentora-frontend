@@ -89,7 +89,7 @@ export default function BookingModal({
   } | null>(null);
 
   React.useEffect(() => {
-    fetch("/api/auth/me")
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.user) setCurrentUser(data.user);
@@ -114,12 +114,8 @@ export default function BookingModal({
     fetch(`/api/sessions?scope=busy&mentorId=${mentor.id}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (Array.isArray(data?.sessions) && data.sessions.length > 0) {
-          const merged = new Map<string, BookedSessionRecord>();
-          [...bookings, ...data.sessions].forEach((b: BookedSessionRecord) => {
-            if (b?.id) merged.set(b.id, b);
-          });
-          setExistingBookings(Array.from(merged.values()));
+        if (Array.isArray(data?.sessions)) {
+          setExistingBookings(data.sessions);
         }
       })
       .catch(() => {});
@@ -128,18 +124,14 @@ export default function BookingModal({
     setMentorSlots(localSlots);
 
     // Sinkronisasi tambahan dengan API jadwal jika tersedia
-    fetch(`/api/schedules?mentorId=${mentor.id}`)
+    fetch(`/api/schedules?mentorId=${mentor.id}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (Array.isArray(data?.slots) && data.slots.length > 0) {
-          const mergedMap = new Map<string, AvailabilitySlot>();
-          [...data.slots, ...localSlots].forEach((s: AvailabilitySlot) => {
-            mergedMap.set(`${s.tanggal}-${s.jamMulai}-${s.jamSelesai}`, s);
-          });
-          const merged = Array.from(mergedMap.values()).sort((a, b) =>
+          const sorted = [...data.slots].sort((a: AvailabilitySlot, b: AvailabilitySlot) =>
             `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
           );
-          setMentorSlots(merged);
+          setMentorSlots(sorted);
         }
       })
       .catch(() => {});
@@ -373,27 +365,24 @@ export default function BookingModal({
         createdAt: new Date().toISOString(),
       };
 
-      // Kirim ke server /api/sessions agar mentor & admin menerima reservasi secara real-time
-      try {
-        const srvRes = await fetch("/api/sessions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(bookingData),
-        });
-        if (srvRes.status === 409) {
-          const srvErr = await srvRes.json().catch(() => ({}));
-          setErrorMsg(
-            srvErr.message || "Jadwal bentrok dengan reservasi sesi lain.",
-          );
-          setLoading(false);
-          return;
-        }
-      } catch {
-        // Fallback localStorage tetap tersimpan
+      // Kirim ke server /api/sessions agar mentor & admin menerima reservasi secara real-time di database
+      const srvRes = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bookingData),
+      });
+      const srvJson = await srvRes.json().catch(() => ({}));
+      if (!srvRes.ok) {
+        setErrorMsg(
+          srvJson.message || "Gagal menyimpan reservasi sesi di server. Silakan coba lagi.",
+        );
+        setLoading(false);
+        return;
       }
 
-      const latest = loadStoredBookedSessions();
-      latest.unshift(bookingData);
+      const savedBooking: BookedSessionRecord = srvJson.session || bookingData;
+      const latest = loadStoredBookedSessions().filter((b) => b.id !== savedBooking.id);
+      latest.unshift(savedBooking);
       localStorage.setItem("mentora_booked_sessions", JSON.stringify(latest));
       setExistingBookings(latest);
 

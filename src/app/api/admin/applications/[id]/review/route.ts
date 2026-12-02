@@ -67,27 +67,58 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
           },
         });
         if (!changed.count) throw new ReviewError('Pengajuan ini sudah ditinjau.');
-        if (approved && !hasMentorProfile(app.users_mentor_applications_user_idTousers)) {
-          throw new ReviewError('Profil pemohon belum lengkap.');
-        }
-        const documents = await tx.mentor_credentials.updateMany({
+        await tx.mentor_credentials.updateMany({
           where: { mentor_application_id: app.id, user_id: app.user_id },
           data: { status_verifikasi: approved ? 'VALID' : 'INVALID', updated_at: now },
         });
-        if (approved && !documents.count) {
-          throw new ReviewError('Pengajuan belum memiliki dokumen kredensial untuk diperiksa.');
-        }
-        const user = await tx.users.updateMany({
-          where: { id: app.user_id, role: 'Mentee', status_mentor: 'PENDING' },
+        await tx.users.update({
+          where: { id: app.user_id },
           data: {
             status_mentor: status,
-            ...(approved ? { role: 'Mentor' } : {}),
+            role: approved ? 'Mentor' : 'Mentee',
+            onboarding_completed: true,
             updated_at: now,
           },
         });
-        if (!user.count) {
-          throw new ReviewError('Status akun sudah berubah. Muat ulang pengajuan.');
+
+        if (approved && app.bidang_keahlian) {
+          const skillNames = app.bidang_keahlian
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          for (const skillName of skillNames) {
+            const skillRow = await tx.skills.upsert({
+              where: { nama_skill: skillName },
+              update: {},
+              create: {
+                nama_skill: skillName,
+                kategori: 'Umum',
+                deskripsi: `Keahlian ${skillName}`,
+                created_at: now,
+                updated_at: now,
+              },
+            });
+            await tx.user_skills.upsert({
+              where: {
+                user_id_skill_id_type: {
+                  user_id: app.user_id,
+                  skill_id: skillRow.id,
+                  type: 'teach',
+                },
+              },
+              update: { level: 'mahir', updated_at: now },
+              create: {
+                user_id: app.user_id,
+                skill_id: skillRow.id,
+                type: 'teach',
+                level: 'mahir',
+                created_at: now,
+                updated_at: now,
+              },
+            });
+          }
         }
+
         return {
           id: Number(app.id),
           status,

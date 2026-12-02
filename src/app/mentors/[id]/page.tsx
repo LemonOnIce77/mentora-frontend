@@ -63,41 +63,75 @@ export default function MentorDetailPage() {
   useEffect(() => {
     const fetchMentorDetail = async () => {
       try {
-        const authRes = await fetch('/api/auth/me');
+        const authRes = await fetch('/api/auth/me', { cache: 'no-store' });
         if (!authRes.ok) {
           router.replace('/auth');
           return;
         }
         const authData = await authRes.json();
-        if (authData?.user) {
-          setCurrentUser(authData.user);
+        const me = authData?.user || null;
+        if (me) {
+          setCurrentUser(me);
         }
 
-        const detailRes = await fetch(`/api/mentor/${mentorId}`).catch(() => null);
+        const isViewingSelf = Boolean(me && String(me.id) === String(mentorId));
+
+        const detailRes = await fetch(`/api/mentor/${mentorId}`, {
+          cache: 'no-store',
+        }).catch(() => null);
         if (detailRes && detailRes.ok) {
           const data = await detailRes.json();
-          if (data.mentor && data.mentor.statusMentor === 'APPROVED') {
+          if (
+            data.mentor &&
+            (data.mentor.statusMentor === 'APPROVED' ||
+              String(data.mentor.role || '').toLowerCase() === 'mentor' ||
+              isViewingSelf)
+          ) {
             setMentor(data.mentor);
-          } else {
-            setNotFound(true);
-          }
-        } else {
-          const listRes = await fetch('/api/mentor/list');
-          if (listRes.ok) {
-            const listData = await listRes.json();
-            const found = (listData.mentors || []).find(
-              (m: MentorDetail) =>
-                String(m.id) === String(mentorId) && m.statusMentor === 'APPROVED'
-            );
-            if (found) {
-              setMentor(found);
-            } else {
-              setNotFound(true);
-            }
-          } else {
-            setNotFound(true);
+            return;
           }
         }
+
+        const listRes = await fetch('/api/mentor/list', { cache: 'no-store' });
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const found = (listData.mentors || []).find(
+            (m: MentorDetail) =>
+              String(m.id) === String(mentorId) &&
+              (m.statusMentor === 'APPROVED' || isViewingSelf)
+          );
+          if (found) {
+            setMentor(found);
+            return;
+          }
+        }
+
+        if (
+          isViewingSelf &&
+          me &&
+          (me.statusMentor === 'APPROVED' ||
+            String(me.role || '').toLowerCase() === 'mentor')
+        ) {
+          setMentor({
+            id: Number(me.id),
+            namaLengkap: me.namaLengkap || 'Mentor Mentora',
+            namaPanggilan: me.namaPanggilan || '',
+            email: me.email || '',
+            universitas: me.universitas || '',
+            prodi: me.prodi || '',
+            semester: me.semester || '',
+            domisili: me.domisili || '',
+            bio: me.bio || '',
+            fotoProfil: me.fotoProfil || '',
+            totalPoin: Number(me.totalPoin || 0),
+            modeSesi: me.modeSesi || 'Fleksibel',
+            statusMentor: 'APPROVED',
+            skills: Array.isArray(me.skills) ? me.skills : [],
+          });
+          return;
+        }
+
+        setNotFound(true);
       } catch (error) {
         console.error('Error memuat detail mentor:', error);
         setNotFound(true);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getRuntimeStore } from "@/lib/runtime-store";
 import {
   type BookedSessionRecord,
@@ -8,6 +9,46 @@ import {
 } from "@/lib/mentor-schedules";
 
 export const dynamic = "force-dynamic";
+
+function mapDbSession(row: {
+  id: string;
+  mentor_id: bigint;
+  mentor_name: string;
+  mentor_email: string | null;
+  mentor_photo: string | null;
+  mentee_id: bigint;
+  mentee_name: string;
+  mentee_email: string | null;
+  skill: string;
+  tanggal_sesi: string;
+  jam_mulai: string;
+  jam_selesai: string;
+  metode: string;
+  lokasi: string;
+  topik: string | null;
+  status: string;
+  created_at: Date;
+}): BookedSessionRecord {
+  return {
+    id: row.id,
+    mentorId: Number(row.mentor_id),
+    mentorName: row.mentor_name,
+    mentorEmail: row.mentor_email || undefined,
+    mentorPhoto: row.mentor_photo || "",
+    menteeId: Number(row.mentee_id),
+    menteeName: row.mentee_name,
+    menteeEmail: row.mentee_email || undefined,
+    skill: row.skill,
+    tanggalSesi: row.tanggal_sesi,
+    jamMulai: row.jam_mulai,
+    jamSelesai: row.jam_selesai,
+    metode: row.metode,
+    lokasi: row.lokasi,
+    topik: row.topik || "Diskusi materi & konsultasi belajar",
+    status: row.status,
+    createdAt: row.created_at.toISOString(),
+  };
+}
 
 function belongsToUser(
   session: BookedSessionRecord,
@@ -20,13 +61,21 @@ function belongsToUser(
     (session.menteeId !== undefined &&
       session.menteeId !== null &&
       String(session.menteeId) === uid) ||
-    Boolean(uEmail && session.menteeEmail && session.menteeEmail.toLowerCase().trim() === uEmail);
+    Boolean(
+      uEmail &&
+        session.menteeEmail &&
+        session.menteeEmail.toLowerCase().trim() === uEmail,
+    );
 
   const isMentor =
     (session.mentorId !== undefined &&
       session.mentorId !== null &&
       String(session.mentorId) === uid) ||
-    Boolean(uEmail && session.mentorEmail && session.mentorEmail.toLowerCase().trim() === uEmail);
+    Boolean(
+      uEmail &&
+        session.mentorEmail &&
+        session.mentorEmail.toLowerCase().trim() === uEmail,
+    );
 
   return isMentee || isMentor;
 }
@@ -37,17 +86,77 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ message: "Tidak terautentikasi." }, { status: 401 });
   }
 
-  const store = getRuntimeStore();
   const { searchParams } = new URL(req.url);
   const scope = searchParams.get("scope");
   const mentorIdParam = searchParams.get("mentorId");
+  const isAdmin = (user.role || "").toUpperCase() === "ADMIN";
+  const userIdBig = BigInt(user.id);
+  const userEmail = (user.email || "").toLowerCase().trim();
 
-  // Scope 'busy' hanya mengembalikan rentang jam sibuk (tanpa detail pribadi) untuk cek bentrok di BookingModal
+  try {
+    if (scope === "busy") {
+      const whereClause: any = {
+        status: { in: ["PENDING", "CONFIRMED", "BOOKED"] },
+      };
+      if (mentorIdParam && /^\d+$/.test(mentorIdParam)) {
+        whereClause.OR = [
+          { mentor_id: BigInt(mentorIdParam) },
+          { mentee_id: userIdBig },
+        ];
+      }
+      const rows = await prisma.mentoring_sessions.findMany({
+        where: whereClause,
+        orderBy: { created_at: "desc" },
+      });
+      const busy = rows.map((s) => ({
+        id: s.id,
+        mentorId: Number(s.mentor_id),
+        mentorName: s.mentor_name,
+        menteeId: Number(s.mentee_id) === Number(user.id) ? Number(s.mentee_id) : undefined,
+        tanggalSesi: s.tanggal_sesi,
+        jamMulai: s.jam_mulai,
+        jamSelesai: s.jam_selesai,
+        status: s.status,
+      }));
+      return NextResponse.json(
+        { success: true, sessions: busy },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const rows = await prisma.mentoring_sessions.findMany({
+      where: isAdmin
+        ? undefined
+        : {
+            OR: [
+              { mentor_id: userIdBig },
+              { mentee_id: userIdBig },
+              ...(userEmail
+                ? [{ mentor_email: userEmail }, { mentee_email: userEmail }]
+                : []),
+            ],
+          },
+      orderBy: { created_at: "desc" },
+    });
+
+    const sessions = rows.map(mapDbSession);
+    return NextResponse.json(
+      { success: true, sessions },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (dbErr) {
+    console.warn("GET /api/sessions DB fallback:", dbErr);
+  }
+
+  const store = getRuntimeStore();
   if (scope === "busy") {
     const busy = store.sessions
       .filter((s) => isActiveBooking(s.status))
       .filter((s) =>
-        mentorIdParam ? String(s.mentorId) === String(mentorIdParam) || String(s.menteeId) === String(user.id) : true,
+        mentorIdParam
+          ? String(s.mentorId) === String(mentorIdParam) ||
+            String(s.menteeId) === String(user.id)
+          : true,
       )
       .map((s) => ({
         id: s.id,
@@ -59,10 +168,12 @@ export async function GET(req: NextRequest) {
         jamSelesai: s.jamSelesai,
         status: s.status,
       }));
-    return NextResponse.json({ success: true, sessions: busy }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      { success: true, sessions: busy },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
-  const isAdmin = (user.role || "").toUpperCase() === "ADMIN";
   const sessions = isAdmin
     ? store.sessions
     : store.sessions.filter((s) => belongsToUser(s, user));
@@ -81,32 +192,135 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const mentorId = body.mentorId;
-    const mentorName = String(body.mentorName || "").trim();
+    const rawMentorId = Number(body.mentorId);
+    let mentorName = String(body.mentorName || "").trim();
+    let mentorEmail = body.mentorEmail ? String(body.mentorEmail).toLowerCase().trim() : null;
+    let mentorPhoto = String(body.mentorPhoto || "");
     const tanggalSesi = String(body.tanggalSesi || "").trim();
     const jamMulai = String(body.jamMulai || "").trim();
     const jamSelesai = String(body.jamSelesai || "").trim();
 
-    if (!mentorId || !mentorName || !tanggalSesi || !jamMulai || !jamSelesai) {
+    if (!Number.isFinite(rawMentorId) || !mentorName || !tanggalSesi || !jamMulai || !jamSelesai) {
       return NextResponse.json(
         { message: "Data reservasi sesi tidak lengkap." },
         { status: 400 },
       );
     }
 
-    if (String(mentorId) === String(user.id)) {
+    if (String(rawMentorId) === String(user.id)) {
       return NextResponse.json(
         { message: "Kamu tidak dapat memesan sesi dengan dirimu sendiri." },
         { status: 400 },
       );
     }
 
+    const sessionId = String(body.id || `sesi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+    const menteeEmail = (user.email || "").toLowerCase().trim() || null;
+    const menteeName = user.namaLengkap || user.namaPanggilan || "Mentee";
+    const skill = String(body.skill || "Mentoring Akademik Umum").trim();
+    const metode = String(body.metode || "Online").trim();
+    const lokasi = String(body.lokasi || "Google Meet").trim();
+    const topik = String(body.topik || "Diskusi materi & konsultasi belajar").trim();
+
+    try {
+      // Lengkapi email & nama mentor asli dari tabel users agar selalu sinkron di POV mentor
+      const mentorRow = await prisma.users.findUnique({
+        where: { id: BigInt(rawMentorId) },
+        select: { id: true, nama_lengkap: true, email: true, foto_profil: true },
+      });
+      if (mentorRow) {
+        mentorName = mentorRow.nama_lengkap || mentorName;
+        mentorEmail = mentorRow.email.toLowerCase().trim();
+        if (!mentorPhoto && mentorRow.foto_profil) {
+          mentorPhoto = mentorRow.foto_profil;
+        }
+      }
+
+      if (mentorEmail && menteeEmail && mentorEmail === menteeEmail) {
+        return NextResponse.json(
+          { message: "Kamu tidak dapat memesan sesi dengan dirimu sendiri." },
+          { status: 400 },
+        );
+      }
+
+      const activeRows = await prisma.mentoring_sessions.findMany({
+        where: {
+          tanggal_sesi: tanggalSesi,
+          status: { in: ["PENDING", "CONFIRMED", "BOOKED"] },
+          OR: [
+            { mentor_id: BigInt(rawMentorId) },
+            { mentee_id: BigInt(user.id) },
+            ...(mentorEmail ? [{ mentor_email: mentorEmail }] : []),
+            ...(menteeEmail ? [{ mentee_email: menteeEmail }] : []),
+          ],
+        },
+      });
+
+      const mentorClash = activeRows.find(
+        (b) =>
+          (Number(b.mentor_id) === rawMentorId ||
+            (mentorEmail && b.mentor_email?.toLowerCase() === mentorEmail)) &&
+          hasTimeOverlap(b.tanggal_sesi, b.jam_mulai, b.jam_selesai, tanggalSesi, jamMulai, jamSelesai),
+      );
+      if (mentorClash) {
+        return NextResponse.json(
+          {
+            message: `Jadwal mentor pada ${tanggalSesi} (${jamMulai}–${jamSelesai} WIB) sudah dipesan.`,
+          },
+          { status: 409 },
+        );
+      }
+
+      const menteeClash = activeRows.find(
+        (b) =>
+          (Number(b.mentee_id) === Number(user.id) ||
+            (menteeEmail && b.mentee_email?.toLowerCase() === menteeEmail)) &&
+          hasTimeOverlap(b.tanggal_sesi, b.jam_mulai, b.jam_selesai, tanggalSesi, jamMulai, jamSelesai),
+      );
+      if (menteeClash) {
+        return NextResponse.json(
+          {
+            message: `Waktu ini bentrok dengan jadwal sesimu bersama ${menteeClash.mentor_name}.`,
+          },
+          { status: 409 },
+        );
+      }
+
+      const created = await prisma.mentoring_sessions.create({
+        data: {
+          id: sessionId,
+          mentor_id: BigInt(rawMentorId),
+          mentor_name: mentorName,
+          mentor_email: mentorEmail,
+          mentor_photo: mentorPhoto || null,
+          mentee_id: BigInt(user.id),
+          mentee_name: menteeName,
+          mentee_email: menteeEmail,
+          skill,
+          tanggal_sesi: tanggalSesi,
+          jam_mulai: jamMulai,
+          jam_selesai: jamSelesai,
+          metode,
+          lokasi,
+          topik,
+          status: "PENDING",
+        },
+      });
+
+      const mapped = mapDbSession(created);
+      const store = getRuntimeStore();
+      store.sessions = [mapped, ...store.sessions.filter((s) => s.id !== mapped.id)];
+
+      return NextResponse.json({ success: true, session: mapped }, { status: 201 });
+    } catch (dbErr) {
+      console.warn("POST /api/sessions DB fallback:", dbErr);
+    }
+
     const store = getRuntimeStore();
     const active = store.sessions.filter((s) => isActiveBooking(s.status));
-
     const mentorClash = active.find(
       (b) =>
-        String(b.mentorId) === String(mentorId) &&
+        String(b.mentorId) === String(rawMentorId) &&
         hasTimeOverlap(b.tanggalSesi, b.jamMulai, b.jamSelesai, tanggalSesi, jamMulai, jamSelesai),
     );
     if (mentorClash) {
@@ -118,45 +332,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const menteeClash = active.find(
-      (b) =>
-        String(b.menteeId) === String(user.id) &&
-        hasTimeOverlap(b.tanggalSesi, b.jamMulai, b.jamSelesai, tanggalSesi, jamMulai, jamSelesai),
-    );
-    if (menteeClash) {
-      return NextResponse.json(
-        {
-          message: `Waktu ini bentrok dengan jadwal sesimu bersama ${menteeClash.mentorName}.`,
-        },
-        { status: 409 },
-      );
-    }
-
     const record: BookedSessionRecord = {
-      id: body.id || `sesi-${Date.now()}`,
-      mentorId,
+      id: sessionId,
+      mentorId: rawMentorId,
       mentorName,
-      mentorEmail: body.mentorEmail || undefined,
-      mentorPhoto: body.mentorPhoto || "",
+      mentorEmail: mentorEmail || undefined,
+      mentorPhoto,
       menteeId: Number(user.id),
-      menteeName: user.namaLengkap || user.namaPanggilan || "Mentee",
-      menteeEmail: user.email || undefined,
-      skill: String(body.skill || "Mentoring Akademik Umum"),
+      menteeName,
+      menteeEmail: menteeEmail || undefined,
+      skill,
       tanggalSesi,
       jamMulai,
       jamSelesai,
-      metode: String(body.metode || "Online"),
-      lokasi: String(body.lokasi || "Google Meet"),
-      topik: String(body.topik || "Diskusi materi & konsultasi belajar"),
+      metode,
+      lokasi,
+      topik,
       status: "PENDING",
-      createdAt: body.createdAt || new Date().toISOString(),
+      createdAt: new Date().toISOString(),
     };
 
-    store.sessions = [
-      record,
-      ...store.sessions.filter((s) => s.id !== record.id),
-    ];
-
+    store.sessions = [record, ...store.sessions.filter((s) => s.id !== record.id)];
     return NextResponse.json({ success: true, session: record }, { status: 201 });
   } catch (error) {
     console.error("POST /api/sessions error:", error);
@@ -172,29 +368,57 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const id = String(body.id || "");
+    const id = String(body.id || "").trim();
     const status = String(body.status || "").toUpperCase();
 
     if (!id || !["PENDING", "CONFIRMED", "REJECTED", "BOOKED", "COMPLETED"].includes(status)) {
       return NextResponse.json({ message: "ID sesi atau status tidak valid." }, { status: 400 });
     }
 
+    const isAdmin = (user.role || "").toUpperCase() === "ADMIN";
+
+    try {
+      const existing = await prisma.mentoring_sessions.findUnique({ where: { id } });
+      if (!existing) {
+        return NextResponse.json(
+          { message: "Sesi belajar tidak ditemukan di server." },
+          { status: 404 },
+        );
+      }
+
+      const mappedExisting = mapDbSession(existing);
+      if (!isAdmin && !belongsToUser(mappedExisting, user)) {
+        return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
+      }
+
+      const updatedRow = await prisma.mentoring_sessions.update({
+        where: { id },
+        data: { status },
+      });
+
+      const updated = mapDbSession(updatedRow);
+      const store = getRuntimeStore();
+      store.sessions = [updated, ...store.sessions.filter((s) => s.id !== updated.id)];
+
+      return NextResponse.json({ success: true, updated: true, session: updated });
+    } catch (dbErr) {
+      console.warn("PATCH /api/sessions DB fallback:", dbErr);
+    }
+
     const store = getRuntimeStore();
     const idx = store.sessions.findIndex((s) => s.id === id);
     if (idx === -1) {
-      return NextResponse.json({ success: true, updated: false });
+      return NextResponse.json({ message: "Sesi tidak ditemukan." }, { status: 404 });
     }
 
     const session = store.sessions[idx];
-    const isAdmin = (user.role || "").toUpperCase() === "ADMIN";
     if (!isAdmin && !belongsToUser(session, user)) {
       return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
     }
 
     const updated = { ...session, status };
     store.sessions[idx] = updated;
-
-    return NextResponse.json({ success: true, session: updated });
+    return NextResponse.json({ success: true, updated: true, session: updated });
   } catch (error) {
     console.error("PATCH /api/sessions error:", error);
     return NextResponse.json({ message: "Gagal memperbarui status sesi." }, { status: 500 });
@@ -208,9 +432,28 @@ export async function DELETE(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const id = searchParams.get("id") || "";
+  const id = String(searchParams.get("id") || "").trim();
   if (!id) {
     return NextResponse.json({ message: "ID sesi wajib disertakan." }, { status: 400 });
+  }
+
+  const isAdmin = (user.role || "").toUpperCase() === "ADMIN";
+
+  try {
+    const existing = await prisma.mentoring_sessions.findUnique({ where: { id } });
+    if (existing) {
+      const mapped = mapDbSession(existing);
+      if (!isAdmin && !belongsToUser(mapped, user)) {
+        return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
+      }
+      await prisma.mentoring_sessions.delete({ where: { id } });
+      const store = getRuntimeStore();
+      store.sessions = store.sessions.filter((s) => s.id !== id);
+      return NextResponse.json({ success: true, deleted: true });
+    }
+    return NextResponse.json({ success: true, deleted: false });
+  } catch (dbErr) {
+    console.warn("DELETE /api/sessions DB fallback:", dbErr);
   }
 
   const store = getRuntimeStore();
@@ -219,7 +462,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: true, deleted: false });
   }
 
-  const isAdmin = (user.role || "").toUpperCase() === "ADMIN";
   if (!isAdmin && !belongsToUser(target, user)) {
     return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
   }

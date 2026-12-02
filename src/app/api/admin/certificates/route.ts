@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -21,71 +22,43 @@ export interface CertificateRequestRecord {
   reviewedAt?: string;
 }
 
-const initialCertificates: CertificateRequestRecord[] = [
-  {
-    id: "CERT-REQ-301",
-    userId: 4,
-    userName: "Sulthoni Prima Rafasya",
-    userEmail: "sulthoni@telkomuniversity.ac.id",
-    university: "Universitas Telkom",
-    role: "Mentor",
-    certificateTitle: "E-Certificate Peer Mentor Aktif — Pemrograman Web",
-    skillFocus: "Programming & Web Development",
-    pointsRedeemed: 40,
-    totalSessionsCompleted: 8,
-    status: "PENDING",
-    requestedAt: "2026-11-22T09:15:00.000Z",
-  },
-  {
-    id: "CERT-REQ-302",
-    userId: 5,
-    userName: "Aulia Rahisa Putri",
-    userEmail: "aulia@mentora.com",
-    university: "Universitas Telkom",
-    role: "Mentor",
-    certificateTitle: "E-Certificate Kontributor Desain UI/UX",
-    skillFocus: "UI/UX Design & Figma",
-    pointsRedeemed: 30,
-    totalSessionsCompleted: 6,
-    status: "PENDING",
-    requestedAt: "2026-11-23T14:20:00.000Z",
-  },
-  {
-    id: "CERT-REQ-303",
-    userId: 904,
-    userName: "Dinda Maharani",
-    userEmail: "dinda.maharani@ui.ac.id",
-    university: "Universitas Indonesia",
-    role: "Mentor",
-    certificateTitle: "E-Certificate Mentor Teladan — Data Analysis",
-    skillFocus: "Data Analysis & Python",
-    pointsRedeemed: 50,
-    totalSessionsCompleted: 11,
-    status: "APPROVED",
-    certificateNumber: "MTR-CERT-2026-0094",
-    adminNote: "Memenuhi syarat minimal sesi dan penilaian mentee sangat baik.",
-    requestedAt: "2026-11-18T10:00:00.000Z",
-    reviewedAt: "2026-11-19T11:30:00.000Z",
-  },
-  {
-    id: "CERT-REQ-304",
-    userId: 1,
-    userName: "Budi Pratama",
-    userEmail: "mentee@mentora.my.id",
-    university: "Universitas Telkom",
-    role: "Mentee",
-    certificateTitle: "E-Certificate Partisipasi Aktif Belajar Sebaya",
-    skillFocus: "Programming",
-    pointsRedeemed: 25,
-    totalSessionsCompleted: 2,
-    status: "REJECTED",
-    adminNote: "Minimal 4 sesi belajar selesai diperlukan untuk penerbitan sertifikat.",
-    requestedAt: "2026-11-17T08:45:00.000Z",
-    reviewedAt: "2026-11-18T16:10:00.000Z",
-  },
-];
+function mapDbCert(row: {
+  id: string;
+  user_id: bigint;
+  user_name: string;
+  user_email: string;
+  role: string;
+  university: string | null;
+  skill_focus: string;
+  certificate_title: string;
+  points_redeemed: number;
+  total_sessions_completed: number;
+  status: string;
+  certificate_number: string | null;
+  admin_note: string | null;
+  requested_at: Date;
+  reviewed_at: Date | null;
+}): CertificateRequestRecord {
+  return {
+    id: row.id,
+    userId: Number(row.user_id),
+    userName: row.user_name,
+    userEmail: row.user_email,
+    university: row.university || "Universitas Mitra Mentora",
+    role: row.role,
+    certificateTitle: row.certificate_title,
+    skillFocus: row.skill_focus,
+    pointsRedeemed: row.points_redeemed,
+    totalSessionsCompleted: row.total_sessions_completed,
+    status: (row.status === "APPROVED" || row.status === "REJECTED" ? row.status : "PENDING"),
+    certificateNumber: row.certificate_number || undefined,
+    adminNote: row.admin_note || undefined,
+    requestedAt: row.requested_at.toISOString(),
+    reviewedAt: row.reviewed_at ? row.reviewed_at.toISOString() : undefined,
+  };
+}
 
-let certificateStore: CertificateRequestRecord[] = [...initialCertificates];
+let certificateStore: CertificateRequestRecord[] = [];
 
 export async function GET(req: NextRequest) {
   const user = await getAuthUser(req);
@@ -94,11 +67,28 @@ export async function GET(req: NextRequest) {
   }
 
   const isAdmin = (user.role || "").toUpperCase() === "ADMIN";
+
+  try {
+    const rows = await prisma.certificate_requests.findMany({
+      where: isAdmin ? undefined : { user_id: BigInt(user.id) },
+      orderBy: { requested_at: "desc" },
+    });
+    return NextResponse.json(
+      { certificates: rows.map(mapDbCert) },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (dbErr) {
+    console.warn("GET /api/admin/certificates DB fallback:", dbErr);
+  }
+
   const list = isAdmin
     ? certificateStore
     : certificateStore.filter((c) => Number(c.userId) === Number(user.id));
 
-  return NextResponse.json({ certificates: list });
+  return NextResponse.json(
+    { certificates: list },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -109,12 +99,40 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const certificateTitle = String(body.certificateTitle || "E-Certificate Peer Learning Mentora").trim();
+    const certificateTitle = String(
+      body.certificateTitle || "E-Certificate Peer Learning Mentora",
+    ).trim();
     const skillFocus = String(body.skillFocus || "Pengembangan Keahlian").trim();
     const pointsRedeemed = Number(body.pointsRedeemed || 30);
+    const totalSessionsCompleted = Number(body.totalSessionsCompleted || 4);
+    const certId = `CERT-REQ-${Date.now().toString().slice(-6)}`;
+
+    try {
+      const created = await prisma.certificate_requests.create({
+        data: {
+          id: certId,
+          user_id: BigInt(user.id),
+          user_name: user.namaLengkap || user.namaPanggilan || "Pengguna Mentora",
+          user_email: user.email || "",
+          university: user.universitas || "Universitas Mitra Mentora",
+          role: user.role || "Mentee",
+          certificate_title: certificateTitle,
+          skill_focus: skillFocus,
+          points_redeemed: pointsRedeemed,
+          total_sessions_completed: totalSessionsCompleted,
+          status: "PENDING",
+        },
+      });
+      return NextResponse.json(
+        { success: true, certificate: mapDbCert(created) },
+        { status: 201 },
+      );
+    } catch (dbErr) {
+      console.warn("POST /api/admin/certificates DB fallback:", dbErr);
+    }
 
     const newReq: CertificateRequestRecord = {
-      id: `CERT-REQ-${Date.now().toString().slice(-4)}`,
+      id: certId,
       userId: Number(user.id),
       userName: user.namaLengkap || user.namaPanggilan || "Pengguna Mentora",
       userEmail: user.email || "",
@@ -123,7 +141,7 @@ export async function POST(req: NextRequest) {
       certificateTitle,
       skillFocus,
       pointsRedeemed,
-      totalSessionsCompleted: Number(body.totalSessionsCompleted || 4),
+      totalSessionsCompleted,
       status: "PENDING",
       requestedAt: new Date().toISOString(),
     };
@@ -138,7 +156,10 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const admin = await getAuthUser(req);
   if (!admin || (admin.role || "").toUpperCase() !== "ADMIN") {
-    return NextResponse.json({ message: "Hanya admin yang dapat meninjau sertifikat." }, { status: 403 });
+    return NextResponse.json(
+      { message: "Hanya admin yang dapat meninjau sertifikat." },
+      { status: 403 },
+    );
   }
 
   try {
@@ -148,29 +169,67 @@ export async function PATCH(req: NextRequest) {
     const adminNote = String(body.adminNote || "").trim();
 
     if (!id || (action !== "APPROVE" && action !== "REJECT")) {
-      return NextResponse.json({ message: "Parameter tinjauan sertifikat tidak valid." }, { status: 400 });
+      return NextResponse.json(
+        { message: "Parameter tinjauan sertifikat tidak valid." },
+        { status: 400 },
+      );
+    }
+
+    const nextStatus = action === "APPROVE" ? "APPROVED" : "REJECTED";
+    const resolvedNote =
+      adminNote ||
+      (action === "APPROVE"
+        ? "Sertifikat resmi Mentora telah diverifikasi dan diterbitkan."
+        : "Pengajuan belum memenuhi kriteria penerbitan sertifikat.");
+
+    try {
+      const existing = await prisma.certificate_requests.findUnique({ where: { id } });
+      if (!existing) {
+        return NextResponse.json(
+          { message: "Pengajuan sertifikat tidak ditemukan." },
+          { status: 404 },
+        );
+      }
+
+      const certNumber =
+        action === "APPROVE"
+          ? existing.certificate_number ||
+            `MTR-CERT-${new Date().getFullYear()}-${String(1000 + Math.floor(Math.random() * 8999))}`
+          : null;
+
+      const updated = await prisma.certificate_requests.update({
+        where: { id },
+        data: {
+          status: nextStatus,
+          admin_note: resolvedNote,
+          certificate_number: certNumber,
+          reviewed_at: new Date(),
+        },
+      });
+
+      return NextResponse.json({ success: true, certificate: mapDbCert(updated) });
+    } catch (dbErr) {
+      console.warn("PATCH /api/admin/certificates DB fallback:", dbErr);
     }
 
     const idx = certificateStore.findIndex((c) => c.id === id);
     if (idx === -1) {
-      return NextResponse.json({ message: "Pengajuan sertifikat tidak ditemukan." }, { status: 404 });
+      return NextResponse.json(
+        { message: "Pengajuan sertifikat tidak ditemukan." },
+        { status: 404 },
+      );
     }
 
-    const now = new Date().toISOString();
     const updated: CertificateRequestRecord = {
       ...certificateStore[idx],
-      status: action === "APPROVE" ? "APPROVED" : "REJECTED",
-      adminNote:
-        adminNote ||
-        (action === "APPROVE"
-          ? "Sertifikat resmi Mentora telah diverifikasi dan diterbitkan."
-          : "Pengajuan belum memenuhi kriteria penerbitan sertifikat."),
+      status: nextStatus,
+      adminNote: resolvedNote,
       certificateNumber:
         action === "APPROVE"
           ? certificateStore[idx].certificateNumber ||
             `MTR-CERT-${new Date().getFullYear()}-${String(1000 + Math.floor(Math.random() * 8999))}`
           : undefined,
-      reviewedAt: now,
+      reviewedAt: new Date().toISOString(),
     };
 
     certificateStore[idx] = updated;

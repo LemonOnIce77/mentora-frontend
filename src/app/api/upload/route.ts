@@ -35,8 +35,18 @@ export async function POST(req: NextRequest) {
 
     try {
       const document = await prisma.mentor_credentials.create({
-        data: { user_id: userId, jenis_dokumen: 'portofolio', judul_dokumen: file.name, file_name: file.name,
-          file_path: relative, mime_type: format.type, file_size: file.size, created_at: new Date(), updated_at: new Date() },
+        data: {
+          user_id: userId,
+          jenis_dokumen: 'portofolio',
+          judul_dokumen: file.name,
+          file_name: file.name,
+          file_path: relative,
+          mime_type: format.type,
+          file_size: BigInt(file.size),
+          file_data: buffer,
+          created_at: new Date(),
+          updated_at: new Date(),
+        },
         select: { id: true },
       });
       return NextResponse.json({ fileName: file.name, fileUrl: credentialUrl(document.id) });

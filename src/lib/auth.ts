@@ -165,14 +165,59 @@ export async function getAuthUser(req: NextRequest) {
   };
 
   try {
-    const user = await prisma.users.findUnique({
+    let user = await prisma.users.findUnique({
       where: {
         id: BigInt(payload.userId),
       },
       include: { _count: approvalCount },
     });
 
-    if (!user) return readFallbackUser();
+    if (!user && payload.email) {
+      user = await prisma.users.findUnique({
+        where: {
+          email: payload.email.toLowerCase().trim(),
+        },
+        include: { _count: approvalCount },
+      });
+    }
+
+    if (!user) {
+      const fb = readFallbackUser();
+      if (!fb || !fb.email) return fb;
+      const cleanEmail = fb.email.toLowerCase().trim();
+      try {
+        const randomPwd = await hashPassword(`migrated_${cleanEmail}_${Date.now()}`);
+        user = await prisma.users.upsert({
+          where: { email: cleanEmail },
+          update: {},
+          create: {
+            nama_lengkap: fb.namaLengkap || cleanEmail.split('@')[0] || 'Pengguna Mentora',
+            nama_panggilan: fb.namaPanggilan || (fb.namaLengkap || '').split(' ')[0] || 'Pengguna',
+            email: cleanEmail,
+            password: randomPwd,
+            universitas: fb.universitas || null,
+            prodi: fb.prodi || null,
+            semester: fb.semester || null,
+            domisili: fb.domisili || null,
+            tgl_lahir: fb.tglLahir || null,
+            bio: fb.bio || null,
+            foto_profil: fb.fotoProfil || null,
+            role: fb.role || 'Mentee',
+            status_mentor: fb.statusMentor || 'NONE',
+            onboarding_completed: Boolean(fb.onboardingCompleted),
+            total_poin: Number(fb.totalPoin || 0),
+            mode_sesi: fb.modeSesi || 'Fleksibel',
+            latitude: typeof fb.latitude === 'number' ? fb.latitude : null,
+            longitude: typeof fb.longitude === 'number' ? fb.longitude : null,
+            created_at: new Date(),
+            updated_at: new Date(),
+          },
+          include: { _count: approvalCount },
+        });
+      } catch {
+        return fb;
+      }
+    }
 
     const skills = await getUserSkills(user.id);
 

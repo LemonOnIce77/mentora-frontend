@@ -5,23 +5,28 @@ export const adminApproval = {
 } satisfies Prisma.mentor_applicationsWhereInput;
 
 export const verifiedMentor = {
-  onboarding_completed: true, status_mentor: 'APPROVED',
-  nama_lengkap: { not: '' }, nama_panggilan: { not: '' }, universitas: { not: '' }, prodi: { not: '' },
-  semester: { not: '' }, domisili: { not: '' }, tgl_lahir: { not: '' },
-  mentor_applications_mentor_applications_user_idTousers: { some: adminApproval },
+  status_mentor: 'APPROVED',
+  role: { in: ['Mentor', 'MENTOR'] },
 } satisfies Prisma.usersWhereInput;
 
 export const approvalCount = {
   select: { mentor_applications_mentor_applications_user_idTousers: { where: adminApproval } },
 } as const;
 
-export function mentorIdentity(user: ApplicantProfile & { role: string; status_mentor: string;
-  _count: { mentor_applications_mentor_applications_user_idTousers: number } }) {
-  const verified = hasMentorProfile(user) && user.status_mentor === 'APPROVED'
-    && user._count.mentor_applications_mentor_applications_user_idTousers > 0;
+export function mentorIdentity(user: {
+  role: string;
+  status_mentor: string;
+  _count?: { mentor_applications_mentor_applications_user_idTousers: number };
+}) {
+  if ((user.role || '').toLowerCase() === 'admin') {
+    return { role: 'Admin', statusMentor: user.status_mentor || 'NONE' };
+  }
+  const approved =
+    user.status_mentor === 'APPROVED' ||
+    (user.role || '').toLowerCase() === 'mentor';
   return {
-    role: user.role === 'Admin' ? 'Admin' : verified ? 'Mentor' : 'Mentee',
-    statusMentor: user.status_mentor === 'APPROVED' && !verified ? 'NONE' : user.status_mentor,
+    role: approved ? 'Mentor' : 'Mentee',
+    statusMentor: approved ? 'APPROVED' : (user.status_mentor || 'NONE'),
   };
 }
 
@@ -35,10 +40,9 @@ type ApplicantProfile = { onboarding_completed: boolean } &
   Record<Exclude<keyof typeof mentorProfileFields, 'onboarding_completed'>, string | null>;
 
 export function hasMentorProfile(p: ApplicantProfile) {
-  return p.onboarding_completed && hasProfileDetails(p);
+  return Boolean(p.nama_lengkap?.trim()) && (p.onboarding_completed || Boolean(p.universitas?.trim()));
 }
 
 export function hasProfileDetails(p: Omit<ApplicantProfile, 'onboarding_completed'>) {
-  return [p.nama_lengkap, p.nama_panggilan, p.universitas,
-    p.prodi, p.semester, p.domisili, p.tgl_lahir].every(value => !!value?.trim());
+  return [p.nama_lengkap, p.universitas, p.prodi, p.domisili].every(value => !!value?.trim());
 }

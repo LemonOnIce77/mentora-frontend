@@ -174,6 +174,9 @@ export async function GET(req: NextRequest) {
       })),
     }));
 
+    const mappedByEmail = new Set(
+      mappedMentors.map((m) => String(m.email || '').toLowerCase()).filter(Boolean)
+    );
     const combinedCommunity = [
       ...getRuntimeVerifiedMentors(),
       ...DEFAULT_COMMUNITY_MENTORS,
@@ -182,7 +185,9 @@ export async function GET(req: NextRequest) {
     mappedMentors = [
       ...mappedMentors,
       ...combinedCommunity.filter(
-        (cm) => !mappedMentors.some((m) => m.id === cm.id)
+        (cm) =>
+          !mappedMentors.some((m) => Number(m.id) === Number(cm.id)) &&
+          !(cm.email && mappedByEmail.has(cm.email.toLowerCase()))
       ),
     ];
 

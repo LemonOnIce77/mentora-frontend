@@ -90,6 +90,7 @@ model mentor_credentials {
   file_name             String                               @db.VarChar(255)
   file_size             BigInt                               @db.UnsignedBigInt
   mime_type             String                               @db.VarChar(255)
+  file_data             Bytes?                               @db.LongBlob
   status_verifikasi     mentor_credentials_status_verifikasi @default(PENDING)
   created_at            DateTime?                            @db.Timestamp(0)
   updated_at            DateTime?                            @db.Timestamp(0)
@@ -232,4 +233,86 @@ enum mentor_credentials_status_verifikasi {
   PENDING
   VALID
   INVALID
+}
+
+model mentoring_sessions {
+  id           String   @id @db.VarChar(64)
+  mentor_id    BigInt   @db.UnsignedBigInt
+  mentor_name  String   @db.VarChar(255)
+  mentor_email String?  @db.VarChar(255)
+  mentor_photo String?  @db.LongText
+  mentee_id    BigInt   @db.UnsignedBigInt
+  mentee_name  String   @db.VarChar(255)
+  mentee_email String?  @db.VarChar(255)
+  skill        String   @db.VarChar(255)
+  tanggal_sesi String   @db.VarChar(32)
+  jam_mulai    String   @db.VarChar(16)
+  jam_selesai  String   @db.VarChar(16)
+  metode       String   @default("Online") @db.VarChar(64)
+  lokasi       String   @default("Google Meet") @db.VarChar(255)
+  topik        String?  @db.Text
+  status       String   @default("PENDING") @db.VarChar(32)
+  created_at   DateTime @default(now()) @db.Timestamp(0)
+  updated_at   DateTime @updatedAt @db.Timestamp(0)
+
+  @@index([mentor_id], map: "mentoring_sessions_mentor_id_index")
+  @@index([mentee_id], map: "mentoring_sessions_mentee_id_index")
+  @@index([mentor_email], map: "mentoring_sessions_mentor_email_index")
+  @@index([mentee_email], map: "mentoring_sessions_mentee_email_index")
+  @@index([status], map: "mentoring_sessions_status_index")
+}
+
+model mentor_schedules {
+  id             String   @id @db.VarChar(80)
+  mentor_id      BigInt   @db.UnsignedBigInt
+  mentor_name    String   @db.VarChar(255)
+  tanggal        String   @db.VarChar(32)
+  jam_mulai      String   @db.VarChar(16)
+  jam_selesai    String   @db.VarChar(16)
+  metode         String   @default("Online") @db.VarChar(64)
+  lokasi_default String   @default("Google Meet") @db.VarChar(255)
+  catatan        String?  @db.Text
+  created_at     DateTime @default(now()) @db.Timestamp(0)
+  updated_at     DateTime @updatedAt @db.Timestamp(0)
+
+  @@index([mentor_id], map: "mentor_schedules_mentor_id_index")
+}
+
+model chat_messages {
+  id               String   @id @db.VarChar(80)
+  room_id          String   @db.VarChar(128)
+  participant_a    String   @db.VarChar(64)
+  participant_b    String   @db.VarChar(64)
+  participant_meta String?  @db.LongText
+  sender_id        String   @db.VarChar(64)
+  sender_name      String   @db.VarChar(255)
+  sender_role      String   @default("user") @db.VarChar(32)
+  mode             String   @default("direct") @db.VarChar(32)
+  content          String   @db.Text
+  created_at       DateTime @default(now()) @db.Timestamp(0)
+
+  @@index([room_id], map: "chat_messages_room_id_index")
+  @@index([participant_a], map: "chat_messages_participant_a_index")
+  @@index([participant_b], map: "chat_messages_participant_b_index")
+}
+
+model certificate_requests {
+  id                       String    @id @db.VarChar(64)
+  user_id                  BigInt    @db.UnsignedBigInt
+  user_name                String    @db.VarChar(255)
+  user_email               String    @db.VarChar(255)
+  role                     String    @default("Mentor") @db.VarChar(64)
+  university               String?   @db.VarChar(255)
+  skill_focus              String    @db.VarChar(255)
+  certificate_title        String    @db.VarChar(255)
+  points_redeemed          Int       @default(0)
+  total_sessions_completed Int       @default(0)
+  status                   String    @default("PENDING") @db.VarChar(32)
+  certificate_number       String?   @db.VarChar(128)
+  admin_note               String?   @db.Text
+  requested_at             DateTime  @default(now()) @db.Timestamp(0)
+  reviewed_at              DateTime? @db.Timestamp(0)
+
+  @@index([user_id], map: "certificate_requests_user_id_index")
+  @@index([status], map: "certificate_requests_status_index")
 }

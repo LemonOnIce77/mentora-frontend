@@ -228,6 +228,43 @@ export async function GET(req: NextRequest) {
         longitude: merged.longitude ?? null,
         skills: Array.isArray(merged.skills) ? merged.skills : [],
       };
+
+      // Jika DB tersedia namun akun ini berasal dari cookie pra-DB, migrasikan ke MySQL agar sinkron lintas perangkat
+      if (dbAvailable && !dbUser) {
+        try {
+          const randomPassword = await hashPassword(crypto.randomBytes(24).toString("hex"));
+          const synced = await prisma.users.upsert({
+            where: { email },
+            update: {},
+            create: {
+              nama_lengkap: safeUser.namaLengkap,
+              nama_panggilan: safeUser.namaPanggilan || null,
+              email,
+              email_verified_at: new Date(),
+              password: randomPassword,
+              universitas: safeUser.universitas || null,
+              prodi: safeUser.prodi || null,
+              semester: safeUser.semester || null,
+              domisili: safeUser.domisili || null,
+              tgl_lahir: safeUser.tglLahir || null,
+              bio: safeUser.bio || null,
+              foto_profil: safeUser.fotoProfil || null,
+              role: safeUser.role || "Mentee",
+              status_mentor: safeUser.statusMentor || "NONE",
+              onboarding_completed: Boolean(safeUser.onboardingCompleted),
+              total_poin: Number(safeUser.totalPoin || 0),
+              mode_sesi: safeUser.modeSesi || "Fleksibel",
+              latitude: safeUser.latitude ?? null,
+              longitude: safeUser.longitude ?? null,
+              created_at: new Date(),
+              updated_at: new Date(),
+            },
+          });
+          safeUser.id = Number(synced.id);
+        } catch (syncErr) {
+          console.warn("Gagal migrasi akun Google dari cookie ke DB:", syncErr);
+        }
+      }
     } else {
       // Pendaftaran akun baru melalui tab Daftar dengan Google
       if (dbAvailable) {
