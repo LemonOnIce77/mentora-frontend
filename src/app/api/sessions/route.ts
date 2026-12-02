@@ -139,7 +139,29 @@ export async function GET(req: NextRequest) {
       orderBy: { created_at: "desc" },
     });
 
-    const sessions = rows.map(mapDbSession);
+    const sessionIds = rows.map((r) => r.id);
+    const reviewMap = new Map<string, { rating: number; comment: string; createdAt: string }>();
+    if (sessionIds.length > 0) {
+      try {
+        const reviews = await prisma.mentor_reviews.findMany({
+          where: { session_id: { in: sessionIds } },
+        });
+        for (const rev of reviews) {
+          reviewMap.set(rev.session_id, {
+            rating: rev.rating,
+            comment: rev.comment || "",
+            createdAt: rev.created_at.toISOString(),
+          });
+        }
+      } catch {
+        // ignore if reviews lookup fails
+      }
+    }
+
+    const sessions = rows.map((row) => ({
+      ...mapDbSession(row),
+      review: reviewMap.get(row.id) || null,
+    }));
     return NextResponse.json(
       { success: true, sessions },
       { headers: { "Cache-Control": "no-store" } },
@@ -397,16 +419,45 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
       }
 
-      const updatedRow = await prisma.mentoring_sessions.update({
-        where: { id },
-        data: { status },
-      });
+      let pointsAwarded = 0;
+      let updatedRow = existing;
+
+      if (status === "COMPLETED") {
+        const txResult = await prisma.$transaction(async (tx) => {
+          const changed = await tx.mentoring_sessions.updateMany({
+            where: { id, status: { not: "COMPLETED" } },
+            data: { status: "COMPLETED" },
+          });
+          let awarded = 0;
+          if (changed.count > 0) {
+            await tx.users.update({
+              where: { id: existing.mentor_id },
+              data: { total_poin: { increment: 5 } },
+            }).catch(() => {});
+            awarded = 5;
+          }
+          const latest = await tx.mentoring_sessions.findUnique({ where: { id } });
+          return { latest: latest || existing, awarded };
+        });
+        updatedRow = txResult.latest;
+        pointsAwarded = txResult.awarded;
+      } else {
+        updatedRow = await prisma.mentoring_sessions.update({
+          where: { id },
+          data: { status },
+        });
+      }
 
       const updated = mapDbSession(updatedRow);
       const store = getRuntimeStore();
       store.sessions = [updated, ...store.sessions.filter((s) => s.id !== updated.id)];
 
-      return NextResponse.json({ success: true, updated: true, session: updated });
+      return NextResponse.json({
+        success: true,
+        updated: true,
+        session: updated,
+        pointsAwarded,
+      });
     } catch (dbErr) {
       console.warn("PATCH /api/sessions DB fallback:", dbErr);
     }

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Award, CheckCircle2, Search, X, XCircle } from "lucide-react";
+import Link from "next/link";
+import { Award, CheckCircle2, ExternalLink, Search, X, XCircle } from "lucide-react";
 
 export interface CertificateRequestItem {
   id: string;
@@ -274,12 +275,23 @@ export default function CertificatesTab({
                       </button>
                     </>
                   ) : (
-                    <span className="text-xs text-ink-muted tabular-nums">
-                      Ditinjau{" "}
-                      {cert.reviewedAt
-                        ? new Date(cert.reviewedAt).toLocaleDateString("id-ID")
-                        : "sebelumnya"}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {cert.status === "APPROVED" && (
+                        <Link
+                          href={`/certificates/${encodeURIComponent(cert.certificateNumber || cert.id)}`}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-soft px-3 text-xs font-bold text-primary transition-colors hover:bg-primary/15"
+                        >
+                          <ExternalLink aria-hidden="true" className="size-3.5" />
+                          <span>Lihat sertifikat</span>
+                        </Link>
+                      )}
+                      <span className="text-xs text-ink-muted tabular-nums">
+                        Ditinjau{" "}
+                        {cert.reviewedAt
+                          ? new Date(cert.reviewedAt).toLocaleDateString("id-ID")
+                          : "sebelumnya"}
+                      </span>
+                    </div>
                   )}
                 </div>
               </li>

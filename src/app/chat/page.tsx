@@ -3,10 +3,11 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Bot, Calendar, Loader2, Sparkles, UserCheck, Video } from 'lucide-react';
+import { Bot, Calendar, CheckCircle2, Loader2, Sparkles, Star, UserCheck, Video } from 'lucide-react';
 import { ArrowLeft, Clock, MapPin, MessageCircle, Send, ShieldCheck } from '@/components/animated-icons';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import SessionRatingModal from '@/components/SessionRatingModal';
 import {
   getMentorAvailabilitySlots,
   hasTimeOverlap,
@@ -57,6 +58,11 @@ type BookedSession = {
   topik?: string;
   status: string;
   createdAt: string;
+  review?: {
+    rating: number;
+    comment: string;
+    createdAt: string;
+  } | null;
 };
 
 const STORAGE_KEY = 'mentora_chat_rooms';
@@ -84,6 +90,9 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
   const [bookedSessions, setBookedSessions] = useState<BookedSession[]>([]);
+  const [completingSessionId, setCompletingSessionId] = useState<string | null>(null);
+  const [ratingTargetSession, setRatingTargetSession] = useState<BookedSession | null>(null);
+  const [sessionToast, setSessionToast] = useState('');
   // Mode chat: "bot" (FAQ Otomatis) vs "direct" (Tanya Langsung ke Mentor Real-time)
   const [chatMode, setChatMode] = useState<'bot' | 'direct'>('bot');
   const [botTyping, setBotTyping] = useState(false);
@@ -527,9 +536,18 @@ export default function ChatPage() {
 
     const pollTimer = window.setInterval(async () => {
       try {
-        const res = await fetch(`/api/chat?roomId=${encodeURIComponent(currentRoom.id)}`, {
-          cache: 'no-store',
-        });
+        const [res, sRes] = await Promise.all([
+          fetch(`/api/chat?roomId=${encodeURIComponent(currentRoom.id)}`, {
+            cache: 'no-store',
+          }),
+          fetch('/api/sessions', { cache: 'no-store' }).catch(() => null),
+        ]);
+        if (sRes && sRes.ok) {
+          const sJson = await sRes.json().catch(() => null);
+          if (Array.isArray(sJson?.sessions)) {
+            setBookedSessions(sJson.sessions);
+          }
+        }
         if (!res.ok) return;
         const data = await res.json();
         if (Array.isArray(data.messages) && data.messages.length > 0) {
@@ -563,16 +581,57 @@ export default function ChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [currentRoom?.messages.length, botTyping]);
 
-  // Cari sesi aktif (PENDING / CONFIRMED / BOOKED) dengan partner yang sedang dibuka (sebagai Mentee maupun Mentor)
+  // Cari sesi aktif (PENDING / CONFIRMED / BOOKED) atau sesi COMPLETED terbaru dengan partner yang sedang dibuka
   const activeSession = useMemo(() => {
     if (!currentRoom) return null;
-    return bookedSessions.find(
+    const forPair = bookedSessions.filter(
       (b) =>
-        isActiveBooking(b.status) &&
-        ((String(b.mentorId) === String(currentRoom.partnerId) && String(b.menteeId) === String(userId)) ||
-          (String(b.menteeId) === String(currentRoom.partnerId) && String(b.mentorId) === String(userId))),
+        (String(b.mentorId) === String(currentRoom.partnerId) && String(b.menteeId) === String(userId)) ||
+        (String(b.menteeId) === String(currentRoom.partnerId) && String(b.mentorId) === String(userId)),
     );
+    const active = forPair.find((b) => isActiveBooking(b.status));
+    if (active) return active;
+    return forPair.find((b) => String(b.status).toUpperCase() === 'COMPLETED') || null;
   }, [bookedSessions, currentRoom, userId]);
+
+  const handleMarkSessionCompleted = async (session: BookedSession) => {
+    if (completingSessionId) return;
+    if (
+      !window.confirm(
+        `Tandai sesi "${session.skill}" bersama ${currentRoom?.partnerName || 'partner'} sebagai selesai? Mentor akan otomatis mendapatkan +5 EduPoints.`
+      )
+    ) {
+      return;
+    }
+    setCompletingSessionId(session.id);
+    setSessionToast('');
+    try {
+      const res = await fetch('/api/sessions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: session.id, status: 'COMPLETED' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.message || 'Gagal menyelesaikan sesi belajar.');
+        return;
+      }
+      setBookedSessions((prev) =>
+        prev.map((s) => (s.id === session.id ? { ...s, status: 'COMPLETED' } : s)),
+      );
+      window.dispatchEvent(new Event('profile-updated'));
+      setSessionToast(
+        isMentor
+          ? 'Sesi berhasil ditandai selesai! +5 EduPoints ditambahkan ke akunmu.'
+          : 'Sesi telah selesai! Silakan berikan rating untuk mentormu.'
+      );
+      window.setTimeout(() => setSessionToast(''), 5000);
+    } catch {
+      alert('Kendala jaringan saat menandai sesi selesai.');
+    } finally {
+      setCompletingSessionId(null);
+    }
+  };
 
   const selectRoom = (room: ChatRoom) => {
     setCurrentRoom(room);
@@ -975,51 +1034,101 @@ export default function ChatPage() {
                     </header>
 
                     {/* Banner Info Sesi yang Dipesan */}
-                    {activeSession && (
-                      <div className="bg-canvas border-b border-line px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
-                            <Calendar className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-bold text-ink flex flex-wrap items-center gap-1.5">
-                              <span>Sesi Belajar: {activeSession.skill}</span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${
-                                  activeSession.status === 'PENDING'
-                                    ? 'bg-warning-tint text-warning-accent border-warning-soft'
-                                    : 'bg-success-tint text-success border-success-soft'
-                                }`}
-                              >
-                                {activeSession.status === 'PENDING'
-                                  ? 'Menunggu Persetujuan'
-                                  : 'Terkonfirmasi'}
-                              </span>
-                            </p>
-                            <p className="text-[11px] text-ink-muted flex flex-wrap items-center gap-2 mt-0.5">
-                              <span className="flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-ink-muted" />
-                                {activeSession.tanggalSesi} ({activeSession.jamMulai} -{' '}
-                                {activeSession.jamSelesai} WIB)
-                              </span>
-                              <span>•</span>
-                              <span className="flex items-center gap-1">
-                                {activeSession.metode === 'Online' ? (
-                                  <Video className="w-3 h-3 text-primary" />
-                                ) : (
-                                  <MapPin className="w-3 h-3 text-ink-muted" />
-                                )}
-                                {activeSession.metode}
-                              </span>
-                            </p>
-                          </div>
-                        </div>
+                    {activeSession && (() => {
+                      const statusUpper = String(activeSession.status || '').toUpperCase();
+                      const isSessionMentee = String(activeSession.menteeId) === String(userId);
+                      const canComplete = statusUpper === 'CONFIRMED' || statusUpper === 'BOOKED';
+                      const isCompleted = statusUpper === 'COMPLETED';
+                      return (
+                        <div className="bg-canvas border-b border-line px-4 sm:px-6 py-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+                                <Calendar className="w-4 h-4" />
+                              </div>
+                              <div>
+                                <p className="text-xs font-bold text-ink flex flex-wrap items-center gap-1.5">
+                                  <span>Sesi Belajar: {activeSession.skill}</span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${
+                                      statusUpper === 'PENDING'
+                                        ? 'bg-warning-tint text-warning-accent border-warning-soft'
+                                        : isCompleted
+                                          ? 'bg-primary-soft text-primary border-primary/25'
+                                          : 'bg-success-tint text-success border-success-soft'
+                                    }`}
+                                  >
+                                    {statusUpper === 'PENDING'
+                                      ? 'Menunggu Persetujuan'
+                                      : isCompleted
+                                        ? 'Sesi Selesai'
+                                        : 'Terkonfirmasi'}
+                                  </span>
+                                </p>
+                                <p className="text-[11px] text-ink-muted flex flex-wrap items-center gap-2 mt-0.5">
+                                  <span className="flex items-center gap-1">
+                                    <Clock className="w-3 h-3 text-ink-muted" />
+                                    {activeSession.tanggalSesi} ({activeSession.jamMulai} -{' '}
+                                    {activeSession.jamSelesai} WIB)
+                                  </span>
+                                  <span>•</span>
+                                  <span className="flex items-center gap-1">
+                                    {activeSession.metode === 'Online' ? (
+                                      <Video className="w-3 h-3 text-primary" />
+                                    ) : (
+                                      <MapPin className="w-3 h-3 text-ink-muted" />
+                                    )}
+                                    {activeSession.metode} · {activeSession.lokasi}
+                                  </span>
+                                </p>
+                              </div>
+                            </div>
 
-                        <span className="text-[11px] text-primary font-semibold bg-surface px-2.5 py-1 rounded-lg border border-line shadow-2xs">
-                          {activeSession.lokasi}
-                        </span>
-                      </div>
-                    )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {canComplete && (
+                                <button
+                                  type="button"
+                                  disabled={completingSessionId === activeSession.id}
+                                  onClick={() => void handleMarkSessionCompleted(activeSession)}
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-[11px] font-bold text-white shadow-2xs transition hover:bg-primary-accent disabled:opacity-60"
+                                >
+                                  {completingSessionId === activeSession.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>Sesi Selesai</span>
+                                </button>
+                              )}
+
+                              {isCompleted && isSessionMentee && !activeSession.review && (
+                                <button
+                                  type="button"
+                                  onClick={() => setRatingTargetSession(activeSession)}
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-[11px] font-bold text-white shadow-2xs transition hover:bg-primary-accent"
+                                >
+                                  <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+                                  <span>Beri Rating Mentor</span>
+                                </button>
+                              )}
+
+                              {isCompleted && activeSession.review && (
+                                <span className="inline-flex items-center gap-1 rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800">
+                                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                                  <span>Dinilai {activeSession.review.rating}/5</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {sessionToast && (
+                            <div className="rounded-xl border border-success-soft bg-success-tint px-3 py-2 text-[11px] font-semibold text-success">
+                              ✓ {sessionToast}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Chat Messages Stream */}
                     <div className="flex-1 space-y-4 overflow-y-auto bg-canvas p-4 sm:p-6">
@@ -1243,6 +1352,30 @@ export default function ChatPage() {
           )}
         </section>
       </main>
+
+      <SessionRatingModal
+        isOpen={Boolean(ratingTargetSession)}
+        onClose={() => setRatingTargetSession(null)}
+        session={
+          ratingTargetSession
+            ? {
+                id: ratingTargetSession.id,
+                mentorName: ratingTargetSession.mentorName,
+                skill: ratingTargetSession.skill,
+                tanggalSesi: ratingTargetSession.tanggalSesi,
+              }
+            : null
+        }
+        onSubmitted={(review) => {
+          if (!ratingTargetSession) return;
+          const targetId = ratingTargetSession.id;
+          setBookedSessions((prev) =>
+            prev.map((s) => (s.id === targetId ? { ...s, review } : s)),
+          );
+          setSessionToast(`Terima kasih! Rating ${review.rating}/5 berhasil dikirim untuk mentor.`);
+          window.setTimeout(() => setSessionToast(''), 5000);
+        }}
+      />
 
       <Footer workspace />
     </div>

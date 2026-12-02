@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, MapPin, MessageCircle, Navigation, Video } from "lucide-react";
+import { Briefcase, CheckCircle2, ChevronRight, MapPin, MessageCircle, Navigation, Star, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BookingMentor } from "@/components/BookingModal";
 import { cleanInitials } from "./DashboardNavigation";
@@ -14,6 +14,11 @@ export interface MentorCardData extends BookingMentor {
   longitude?: number;
   distanceKm?: number;
   bio?: string;
+  pengalamanMengajar?: string;
+  tahunPengalaman?: number;
+  completedSessionsCount?: number;
+  averageRating?: number;
+  reviewCount?: number;
   modeSesi?: string;
   totalPoin?: number;
 }
@@ -123,11 +128,47 @@ export default function MentorCard({
           </span>
         </div>
 
-        {/* Bio */}
-        <p className="mt-3.5 line-clamp-2 text-xs leading-relaxed text-ink-muted sm:text-[13px]">
-          {mentor.bio ||
-            "Siap membimbing dan berdiskusi seputar materi akademik maupun praktik keahlian."}
-        </p>
+        {/* Rating & Sesi Selesai Strip */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+          {mentor.reviewCount && mentor.reviewCount > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-50 px-2.5 py-0.5 font-bold text-amber-800">
+              <Star className="size-3 fill-amber-400 text-amber-500" />
+              <span>{(mentor.averageRating || 0).toFixed(1)}</span>
+              <span className="font-medium text-amber-700/80">
+                ({mentor.reviewCount} ulasan)
+              </span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full border border-line bg-canvas px-2.5 py-0.5 font-semibold text-ink-muted">
+              <Star className="size-3 text-ink-muted" />
+              <span>Belum ada rating</span>
+            </span>
+          )}
+          {typeof mentor.completedSessionsCount === "number" &&
+            mentor.completedSessionsCount > 0 && (
+              <span className="inline-flex items-center rounded-full border border-line bg-canvas px-2.5 py-0.5 font-semibold text-ink-secondary">
+                {mentor.completedSessionsCount} sesi selesai
+              </span>
+            )}
+        </div>
+
+        {/* Pengalaman Mengajar / Bio */}
+        {mentor.pengalamanMengajar ? (
+          <div className="mt-3 rounded-xl border border-line/70 bg-canvas/70 px-3 py-2">
+            <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-primary">
+              <Briefcase className="size-3" />
+              <span>Pengalaman Mengajar</span>
+            </p>
+            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+              {mentor.pengalamanMengajar}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-3.5 line-clamp-2 text-xs leading-relaxed text-ink-muted sm:text-[13px]">
+            {mentor.bio ||
+              "Siap membimbing dan berdiskusi seputar materi akademik maupun praktik keahlian."}
+          </p>
+        )}
 
         {/* Skill Tags */}
         {skills.length > 0 ? (

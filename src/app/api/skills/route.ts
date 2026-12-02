@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAuthUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,49 +17,77 @@ const DEFAULT_SKILLS = [
 
 export async function GET() {
   try {
-const skills = await prisma.skills.findMany({
-  orderBy: { nama_skill: 'asc' },
-});
-    if (skills && skills.length > 0) {
-      return NextResponse.json({ skills });
+    const rows = await prisma.skills.findMany({
+      orderBy: { nama_skill: 'asc' },
+    });
+    if (rows && rows.length > 0) {
+      const skills = rows.map((s) => ({
+        id: Number(s.id),
+        namaSkill: s.nama_skill,
+        nama_skill: s.nama_skill,
+        kategori: s.kategori || 'General',
+        deskripsi: s.deskripsi || '',
+      }));
+      return NextResponse.json(
+        { skills },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
     }
-    return NextResponse.json({ skills: DEFAULT_SKILLS });
+    return NextResponse.json(
+      { skills: DEFAULT_SKILLS },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (error) {
-    return NextResponse.json({ skills: DEFAULT_SKILLS });
+    console.warn('GET /api/skills DB fallback:', error);
+    return NextResponse.json(
+      { skills: DEFAULT_SKILLS },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const authUser = await getAuthUser(req);
+    if (!authUser || (authUser.role || '').toUpperCase() !== 'ADMIN') {
+      return NextResponse.json(
+        { message: 'Hanya admin yang dapat menambahkan skill langsung ke katalog resmi. Gunakan fitur Usulkan Skill Baru.' },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
-    const { namaSkill, kategori, deskripsi } = body;
+    const namaSkill = String(body.namaSkill || '').trim();
+    const kategori = String(body.kategori || 'General').trim();
+    const deskripsi = String(body.deskripsi || `Keahlian ${namaSkill}`).trim();
 
     if (!namaSkill) {
       return NextResponse.json({ message: 'Nama skill wajib diisi' }, { status: 400 });
     }
 
-    try {
-      const skill = await prisma.skills.upsert({
-        where: { nama_skill: namaSkill.trim() },
-        update: {},
-        create: {
-          nama_skill: namaSkill.trim(),
-          kategori: kategori || 'General',
-          deskripsi: deskripsi || `Keahlian ${namaSkill.trim()}`,
-        },
-      });
+    const created = await prisma.skills.upsert({
+      where: { nama_skill: namaSkill },
+      update: { kategori, deskripsi },
+      create: {
+        nama_skill: namaSkill,
+        kategori,
+        deskripsi,
+      },
+    });
 
-      return NextResponse.json({ skill }, { status: 201 });
-    } catch (dbError) {
-      return NextResponse.json({
+    return NextResponse.json(
+      {
         skill: {
-          id: Math.floor(Date.now() / 1000),
-          namaSkill: namaSkill.trim(),
-          kategori: kategori || 'General',
+          id: Number(created.id),
+          namaSkill: created.nama_skill,
+          kategori: created.kategori,
+          deskripsi: created.deskripsi || '',
         },
-      }, { status: 201 });
-    }
+      },
+      { status: 201 }
+    );
   } catch (error) {
+    console.error('POST /api/skills error:', error);
     return NextResponse.json({ message: 'Gagal menambahkan skill' }, { status: 500 });
   }
 }

@@ -143,36 +143,93 @@ export async function GET(req: NextRequest) {
           where: { type: 'teach' },
           include: { skills: true },
         },
+        mentor_applications_mentor_applications_user_idTousers: {
+          orderBy: { created_at: 'desc' },
+          take: 3,
+          select: {
+            status: true,
+            alasan_mengajar: true,
+            tahun_pengalaman: true,
+            tautan_portofolio: true,
+          },
+        },
       },
       orderBy: { total_poin: 'desc' },
     });
 
-    let mappedMentors: any[] = mentors.map((m) => ({
-      id: Number(m.id),
-      namaLengkap: m.nama_lengkap,
-      namaPanggilan: m.nama_panggilan ?? '',
-      email: m.email,
-      universitas: m.universitas ?? '',
-      prodi: m.prodi ?? '',
-      semester: m.semester ?? '',
-      domisili: m.domisili ?? '',
-      latitude: m.latitude,
-      longitude: m.longitude,
-      bio: m.bio ?? '',
-      fotoProfil: m.foto_profil ?? '',
-      role: m.role,
-      statusMentor: m.status_mentor,
-      totalPoin: m.total_poin,
-      modeSesi: m.mode_sesi,
-      skills: m.user_skills.map((us) => ({
-        id: Number(us.id),
-        skill: {
-          id: Number(us.skills.id),
-          namaSkill: us.skills.nama_skill,
-          kategori: us.skills.kategori,
-        },
-      })),
-    }));
+    const mentorIds = mentors.map((m) => m.id);
+    const reviewStats = new Map<string, { sum: number; count: number }>();
+    const completedStats = new Map<string, number>();
+
+    if (mentorIds.length > 0) {
+      try {
+        const [revRows, compRows] = await Promise.all([
+          prisma.mentor_reviews.findMany({
+            where: { mentor_id: { in: mentorIds } },
+            select: { mentor_id: true, rating: true },
+          }),
+          prisma.mentoring_sessions.findMany({
+            where: { mentor_id: { in: mentorIds }, status: 'COMPLETED' },
+            select: { mentor_id: true },
+          }),
+        ]);
+        for (const r of revRows) {
+          const k = String(r.mentor_id);
+          const cur = reviewStats.get(k) || { sum: 0, count: 0 };
+          cur.sum += r.rating;
+          cur.count += 1;
+          reviewStats.set(k, cur);
+        }
+        for (const c of compRows) {
+          const k = String(c.mentor_id);
+          completedStats.set(k, (completedStats.get(k) || 0) + 1);
+        }
+      } catch {
+        // ignore secondary stats failure
+      }
+    }
+
+    let mappedMentors: any[] = mentors.map((m) => {
+      const apps = m.mentor_applications_mentor_applications_user_idTousers || [];
+      const latestApp = apps.find((a) => a.status === 'APPROVED') || apps[0] || null;
+      const rev = reviewStats.get(String(m.id));
+      const reviewCount = rev ? rev.count : 0;
+      const averageRating =
+        reviewCount > 0 ? Number((rev!.sum / reviewCount).toFixed(1)) : 0;
+
+      return {
+        id: Number(m.id),
+        namaLengkap: m.nama_lengkap,
+        namaPanggilan: m.nama_panggilan ?? '',
+        email: m.email,
+        universitas: m.universitas ?? '',
+        prodi: m.prodi ?? '',
+        semester: m.semester ?? '',
+        domisili: m.domisili ?? '',
+        latitude: m.latitude,
+        longitude: m.longitude,
+        bio: m.bio ?? '',
+        pengalamanMengajar: latestApp?.alasan_mengajar ?? '',
+        tahunPengalaman: latestApp?.tahun_pengalaman ?? 1,
+        tautanPortofolio: latestApp?.tautan_portofolio ?? '',
+        completedSessionsCount: completedStats.get(String(m.id)) || 0,
+        averageRating,
+        reviewCount,
+        fotoProfil: m.foto_profil ?? '',
+        role: m.role,
+        statusMentor: m.status_mentor,
+        totalPoin: m.total_poin,
+        modeSesi: m.mode_sesi,
+        skills: m.user_skills.map((us) => ({
+          id: Number(us.id),
+          skill: {
+            id: Number(us.skills.id),
+            namaSkill: us.skills.nama_skill,
+            kategori: us.skills.kategori,
+          },
+        })),
+      };
+    });
 
     return NextResponse.json(
       { mentors: enrichAndFilter(mappedMentors) },

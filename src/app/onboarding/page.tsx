@@ -7,8 +7,8 @@ import MentoraLogo from "@/components/MentoraLogo";
 import { useSession } from "@/components/SessionProvider";
 import { accountHome } from "@/lib/account-home";
 import { logoutTo } from "@/lib/logout";
-import { Camera, Info, Lightbulb, Loader2, MapPin } from "lucide-react";
-import { ArrowRight, ArrowLeft, Check, CheckCircle2, Upload, Plus } from "@/components/animated-icons";
+import { Camera, Info, Lightbulb, Loader2, MapPin, Search } from "lucide-react";
+import { ArrowRight, ArrowLeft, Check, CheckCircle2, Upload } from "@/components/animated-icons";
 import ShopeeLocationModal from "@/components/ShopeeLocationModal";
 import BirthDatePicker from "@/components/BirthDatePicker";
 
@@ -61,7 +61,8 @@ export default function OnboardingPage() {
   const [modeSesi, setModeSesi] = useState<"Online" | "Offline" | "Fleksibel">(
     "Fleksibel",
   );
-  const [customSkillInput, setCustomSkillInput] = useState("");
+  const [availableSkills, setAvailableSkills] = useState<string[]>(PRESET_SKILLS);
+  const [skillSearchQuery, setSkillSearchQuery] = useState("");
 
   // Fetch current user if logged in
 
@@ -107,8 +108,25 @@ export default function OnboardingPage() {
           setModeSesi(user.modeSesi);
         }
 
-        // Ambil skill pengguna
-        const skillRes = await fetch("/api/profile/skills");
+        // Ambil katalog skill resmi dari database & skill pengguna
+        const [skillRes, catalogRes] = await Promise.all([
+          fetch("/api/profile/skills", { cache: "no-store" }),
+          fetch("/api/skills", { cache: "no-store" }).catch(() => null),
+        ]);
+
+        if (catalogRes && catalogRes.ok) {
+          const catalogData = await catalogRes.json();
+          const names: string[] = Array.from(
+            new Set(
+              (catalogData?.skills ?? [])
+                .map((s: any) => String(s?.namaSkill || s?.nama_skill || "").trim())
+                .filter(Boolean),
+            ),
+          );
+          if (active && names.length > 0) {
+            setAvailableSkills(names.sort((a, b) => a.localeCompare(b)));
+          }
+        }
 
         if (skillRes.ok) {
           const skillData = await skillRes.json();
@@ -210,14 +228,11 @@ export default function OnboardingPage() {
     );
   };
 
-  const handleAddCustomSkill = () => {
-    if (!customSkillInput.trim()) return;
-    const s = customSkillInput.trim();
-    if (!skillsToLearn.includes(s)) {
-      setSkillsToLearn((prev) => [...prev, s]);
-    }
-    setCustomSkillInput("");
-  };
+  const filteredCatalogSkills = skillSearchQuery.trim()
+    ? availableSkills.filter((sk) =>
+        sk.toLowerCase().includes(skillSearchQuery.trim().toLowerCase()),
+      )
+    : availableSkills;
 
   const handleFinalSubmit = async () => {
     if (leaving || loading) return;
@@ -621,6 +636,18 @@ export default function OnboardingPage() {
                 </p>
               </div>
 
+              {/* Pencarian Katalog Skill Resmi */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
+                <input
+                  type="search"
+                  value={skillSearchQuery}
+                  onChange={(e) => setSkillSearchQuery(e.target.value)}
+                  placeholder="Cari skill dari katalog resmi Mentora..."
+                  className="w-full rounded-2xl border border-line bg-surface pl-10 pr-4 py-2.5 text-xs sm:text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-accent/20"
+                />
+              </div>
+
               {/* Section 1: Skill yang Ingin Dipelajari */}
               <div className="bg-surface rounded-3xl p-7 border border-line shadow-sm space-y-4">
                 <div>
@@ -628,12 +655,12 @@ export default function OnboardingPage() {
                     Skill yang Ingin Kamu Pelajari
                   </h3>
                   <p className="text-xs text-ink-muted mt-0.5">
-                    Pilih skill yang sedang ingin kamu kuasai saat ini.
+                    Pilih dari katalog resmi Mentora. Jika skill belum tersedia, kamu dapat mengusulkannya ke Admin melalui halaman Keahlian.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2.5">
-                  {PRESET_SKILLS.map((skill) => {
+                <div className="flex flex-wrap gap-2.5 max-h-56 overflow-y-auto pr-1">
+                  {filteredCatalogSkills.map((skill) => {
                     const isSelected = skillsToLearn.includes(skill);
                     return (
                       <button
@@ -642,7 +669,7 @@ export default function OnboardingPage() {
                         onClick={() => toggleLearnSkill(skill)}
                         className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
                           isSelected
-                            ? "bg-canvas text-ink border-2 border-primary shadow-xs"
+                            ? "bg-primary-tint text-primary border-2 border-primary shadow-xs"
                             : "bg-canvas text-ink-secondary border border-line hover:border-ink-muted"
                         }`}
                       >
@@ -653,31 +680,11 @@ export default function OnboardingPage() {
                       </button>
                     );
                   })}
-                </div>
-
-                {/* Add Custom Skill */}
-                <div className="flex items-center gap-2 pt-2">
-                  <input
-                    type="text"
-                    value={customSkillInput}
-                    onChange={(e) => setCustomSkillInput(e.target.value)}
-                    placeholder="Tambah skill lain..."
-                    className="px-3.5 py-1.5 rounded-xl border border-line text-xs focus:ring-1 focus:ring-primary-accent outline-none"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddCustomSkill();
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddCustomSkill}
-                    className="px-3 py-1.5 rounded-xl bg-canvas hover:bg-line/30 text-ink-secondary border border-line text-xs font-semibold flex items-center gap-1 transition"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Tambah</span>
-                  </button>
+                  {filteredCatalogSkills.length === 0 && (
+                    <p className="text-xs text-ink-muted py-2">
+                      Skill &quot;{skillSearchQuery}&quot; belum tersedia di katalog resmi.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -693,8 +700,8 @@ export default function OnboardingPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2.5">
-                  {PRESET_SKILLS.map((skill) => {
+                <div className="flex flex-wrap gap-2.5 max-h-56 overflow-y-auto pr-1">
+                  {filteredCatalogSkills.map((skill) => {
                     const isSelected = skillsPossessed.includes(skill);
                     return (
                       <button

@@ -26,6 +26,10 @@ export async function GET(
         user_skills: {
           include: { skills: true },
         },
+        mentor_applications_mentor_applications_user_idTousers: {
+          orderBy: { created_at: 'desc' },
+          take: 5,
+        },
       },
     });
 
@@ -51,6 +55,50 @@ export async function GET(
           },
         }));
 
+        const apps = user.mentor_applications_mentor_applications_user_idTousers || [];
+        const latestApp = apps.find((a) => a.status === 'APPROVED') || apps[0] || null;
+
+        let reviews: Array<{
+          id: number;
+          sessionId: string;
+          menteeName: string;
+          skill: string;
+          rating: number;
+          comment: string;
+          createdAt: string;
+        }> = [];
+        let completedSessionsCount = 0;
+
+        try {
+          const [revRows, completedCount] = await Promise.all([
+            prisma.mentor_reviews.findMany({
+              where: { mentor_id: user.id },
+              orderBy: { created_at: 'desc' },
+            }),
+            prisma.mentoring_sessions.count({
+              where: { mentor_id: user.id, status: 'COMPLETED' },
+            }),
+          ]);
+          reviews = revRows.map((r) => ({
+            id: Number(r.id),
+            sessionId: r.session_id,
+            menteeName: r.mentee_name,
+            skill: r.skill,
+            rating: r.rating,
+            comment: r.comment || '',
+            createdAt: r.created_at.toISOString(),
+          }));
+          completedSessionsCount = completedCount;
+        } catch {
+          // ignore secondary stats error
+        }
+
+        const reviewCount = reviews.length;
+        const averageRating =
+          reviewCount > 0
+            ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1))
+            : 0;
+
         const mentor = {
           id: Number(user.id),
           namaLengkap: user.nama_lengkap,
@@ -61,11 +109,18 @@ export async function GET(
           semester: user.semester || '',
           domisili: user.domisili || '',
           bio: user.bio || '',
+          pengalamanMengajar: latestApp?.alasan_mengajar || '',
+          tahunPengalaman: latestApp?.tahun_pengalaman || 1,
+          tautanPortofolio: latestApp?.tautan_portofolio || '',
           fotoProfil: user.foto_profil || '',
           totalPoin: user.total_poin,
           modeSesi: user.mode_sesi,
           role: isVerified ? 'Mentor' : user.role,
           statusMentor: isVerified ? 'APPROVED' : user.status_mentor,
+          completedSessionsCount,
+          averageRating,
+          reviewCount,
+          reviews,
           skills,
         };
 

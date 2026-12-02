@@ -77,22 +77,11 @@ export async function POST(req: NextRequest) {
           where: { user_id: userId },
         });
 
-        const getOrCreateSkill = async (skillName: string) => {
-          let skill = await tx.skills.findUnique({
-            where: { nama_skill: skillName },
-          });
-
-          if (!skill) {
-            skill = await tx.skills.create({
-              data: {
-                nama_skill: skillName,
-                kategori: 'General',
-                deskripsi: `Keahlian ${skillName}`,
-              },
-            });
-          }
-          return skill;
-        };
+        const officialSkills = await tx.skills.findMany();
+        const skillByLower = new Map<string, any>();
+        for (const s of officialSkills) {
+          skillByLower.set(String(s.nama_skill).trim().toLowerCase(), s);
+        }
 
         const saveSkills = async (
           skillNames: string[],
@@ -100,7 +89,8 @@ export async function POST(req: NextRequest) {
           level: SkillLevel
         ) => {
           for (const name of skillNames) {
-            const skill = await getOrCreateSkill(name);
+            const skill = skillByLower.get(name.trim().toLowerCase());
+            if (!skill) continue; // Hanya skill dari katalog resmi Admin yang tersimpan
             await tx.user_skills.create({
               data: {
                 user_id: userId,

@@ -102,30 +102,73 @@ export async function POST(req: NextRequest) {
       { status: 403 },
     );
   }
+  const isVerifiedMentor =
+    (user.role || "").toLowerCase() === "mentor" || user.statusMentor === "APPROVED";
+  if (!isVerifiedMentor) {
+    return NextResponse.json(
+      { message: "Sertifikat keahlian hanya dapat diajukan oleh akun Mentor terverifikasi." },
+      { status: 403 },
+    );
+  }
 
   try {
     const body = await req.json();
-    const certificateTitle = String(
-      body.certificateTitle || "E-Certificate Peer Learning Mentora",
-    ).trim();
     const skillFocus = String(body.skillFocus || "Pengembangan Keahlian").trim();
-    const pointsRedeemed = Number(body.pointsRedeemed || 30);
-    const totalSessionsCompleted = Number(body.totalSessionsCompleted || 4);
+    const certificateTitle = String(
+      body.certificateTitle || `Sertifikat Keahlian Mentoring — ${skillFocus}`,
+    ).trim();
     const certId = `CERT-REQ-${Date.now().toString().slice(-6)}`;
 
     try {
+      const [userRow, completedCount, existingPending] = await Promise.all([
+        prisma.users.findUnique({
+          where: { id: BigInt(user.id) },
+          select: { total_poin: true, universitas: true, nama_lengkap: true },
+        }),
+        prisma.mentoring_sessions.count({
+          where: { mentor_id: BigInt(user.id), status: "COMPLETED" },
+        }),
+        prisma.certificate_requests.findFirst({
+          where: {
+            user_id: BigInt(user.id),
+            skill_focus: skillFocus,
+            status: "PENDING",
+          },
+        }),
+      ]);
+
+      if (existingPending) {
+        return NextResponse.json(
+          { message: `Pengajuan sertifikat untuk keahlian "${skillFocus}" sedang ditinjau Admin.` },
+          { status: 409 },
+        );
+      }
+
+      const currentPoints = userRow?.total_poin ?? Number(user.totalPoin || 0);
+      if (completedCount < 1 && currentPoints < 5) {
+        return NextResponse.json(
+          {
+            message:
+              "Selesaikan minimal 1 sesi mentoring (+5 EduPoints) terlebih dahulu untuk mengajukan Sertifikat Keahlian.",
+          },
+          { status: 400 },
+        );
+      }
+
+      const pointsRedeemed = Math.min(Math.max(Number(body.pointsRedeemed || 5), 5), Math.max(currentPoints, 5));
+
       const created = await prisma.certificate_requests.create({
         data: {
           id: certId,
           user_id: BigInt(user.id),
-          user_name: user.namaLengkap || user.namaPanggilan || "Pengguna Mentora",
+          user_name: userRow?.nama_lengkap || user.namaLengkap || user.namaPanggilan || "Mentor Mentora",
           user_email: user.email || "",
-          university: user.universitas || "Universitas Mitra Mentora",
-          role: user.role || "Mentee",
+          university: userRow?.universitas || user.universitas || "Universitas Mitra Mentora",
+          role: "Mentor",
           certificate_title: certificateTitle,
           skill_focus: skillFocus,
           points_redeemed: pointsRedeemed,
-          total_sessions_completed: totalSessionsCompleted,
+          total_sessions_completed: completedCount,
           status: "PENDING",
         },
       });
@@ -140,14 +183,14 @@ export async function POST(req: NextRequest) {
     const newReq: CertificateRequestRecord = {
       id: certId,
       userId: Number(user.id),
-      userName: user.namaLengkap || user.namaPanggilan || "Pengguna Mentora",
+      userName: user.namaLengkap || user.namaPanggilan || "Mentor Mentora",
       userEmail: user.email || "",
       university: user.universitas || "Universitas Mitra Mentora",
-      role: user.role || "Mentee",
+      role: "Mentor",
       certificateTitle,
       skillFocus,
-      pointsRedeemed,
-      totalSessionsCompleted,
+      pointsRedeemed: 5,
+      totalSessionsCompleted: Number(body.totalSessionsCompleted || 1),
       status: "PENDING",
       requestedAt: new Date().toISOString(),
     };

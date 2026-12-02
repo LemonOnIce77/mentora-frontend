@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Check, Plus, Sparkles, X } from "lucide-react";
+import { Check, Sparkles, X } from "lucide-react";
 
 export const DEFAULT_REGISTERED_SKILLS = [
   "UI/UX Design",
@@ -32,14 +32,10 @@ export default function MentorSkillSelector({
   onChange,
 }: MentorSkillSelectorProps) {
   const [dropdownValue, setDropdownValue] = useState("");
-  const [customSkill, setCustomSkill] = useState("");
 
   const allMasterSkills = useMemo(() => {
-    const merged = new Set<string>([
-      ...DEFAULT_REGISTERED_SKILLS,
-      ...registeredSkills,
-      ...ownedSkills,
-    ]);
+    const source = registeredSkills.length > 0 ? registeredSkills : DEFAULT_REGISTERED_SKILLS;
+    const merged = new Set<string>([...source, ...ownedSkills]);
     return Array.from(merged).sort((a, b) => a.localeCompare(b));
   }, [registeredSkills, ownedSkills]);
 
@@ -113,7 +109,7 @@ export default function MentorSkillSelector({
           </div>
         ) : (
           <p className="py-2 text-xs italic text-ink-muted">
-            Belum ada keahlian dipilih. Pilih dari daftar dropdown di bawah atau sinkronkan dari skill profilmu.
+            Belum ada keahlian dipilih. Pilih dari katalog skill resmi di bawah atau sinkronkan dari profilmu.
           </p>
         )}
       </div>
@@ -140,70 +136,39 @@ export default function MentorSkillSelector({
         </div>
       )}
 
-      {/* Dropdown selector from registered skills */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <select
-          aria-label="Pilih keahlian dari daftar terdaftar"
-          value={dropdownValue}
-          onChange={(e) => {
-            const val = e.target.value;
-            if (val) {
-              addSkill(val);
-              setDropdownValue("");
-            }
-          }}
-          className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-accent/20"
-        >
-          <option value="">+ Pilih dari daftar skill terdaftar...</option>
-          {unselectedOwned.length > 0 && (
-            <optgroup label="Skill yang Sudah Kamu Miliki">
-              {unselectedOwned.map((sk) => (
-                <option key={`owned-${sk}`} value={sk}>
-                  ★ {sk} (Sudah Dimiliki)
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {unselectedOther.length > 0 && (
-            <optgroup label="Skill Terdaftar di Mentora">
-              {unselectedOther.map((sk) => (
-                <option key={`master-${sk}`} value={sk}>
-                  {sk}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-
-        {/* Optional custom skill input */}
-        <div className="flex items-center gap-1.5">
-          <input
-            type="text"
-            value={customSkill}
-            onChange={(e) => setCustomSkill(e.target.value)}
-            placeholder="Atau tambah keahlian spesifik lain..."
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addSkill(customSkill);
-                setCustomSkill("");
-              }
-            }}
-            className="flex-1 rounded-xl border border-line bg-surface px-3 py-2.5 text-xs text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-accent/20"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              addSkill(customSkill);
-              setCustomSkill("");
-            }}
-            className="inline-flex items-center gap-1 rounded-xl border border-line bg-canvas px-3 py-2.5 text-xs font-bold text-ink-secondary transition hover:border-primary hover:text-primary"
-          >
-            <Plus className="size-3.5" />
-            <span>Tambah</span>
-          </button>
-        </div>
-      </div>
+      {/* Official Catalog Dropdown Selector */}
+      <select
+        aria-label="Pilih keahlian dari katalog resmi Mentora"
+        value={dropdownValue}
+        onChange={(e) => {
+          const val = e.target.value;
+          if (val) {
+            addSkill(val);
+            setDropdownValue("");
+          }
+        }}
+        className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-accent/20"
+      >
+        <option value="">+ Pilih keahlian dari katalog resmi Mentora...</option>
+        {unselectedOwned.length > 0 && (
+          <optgroup label="Skill yang Sudah Kamu Miliki">
+            {unselectedOwned.map((sk) => (
+              <option key={`owned-${sk}`} value={sk}>
+                ★ {sk} (Sudah Dimiliki)
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {unselectedOther.length > 0 && (
+          <optgroup label="Katalog Resmi Mentora">
+            {unselectedOther.map((sk) => (
+              <option key={`master-${sk}`} value={sk}>
+                {sk}
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </select>
     </div>
   );
 }

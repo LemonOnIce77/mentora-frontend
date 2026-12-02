@@ -1,14 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
-import { Layers, BookOpen, AlertCircle, Loader2, Save } from 'lucide-react';
-import { Plus, X, Check, CheckCircle2, ArrowLeft } from '@/components/animated-icons';
+import { Layers, BookOpen, AlertCircle, Loader2, Save, Search, Send, Sparkles, Clock } from 'lucide-react';
+import { X, Check, CheckCircle2, ArrowLeft } from '@/components/animated-icons';
 
-const PRESET_SKILLS = [
+const FALLBACK_SKILLS = [
   'UI/UX Design',
   'Figma',
   'Programming',
@@ -23,6 +23,26 @@ const PRESET_SKILLS = [
   'Business Management',
 ];
 
+const SKILL_CATEGORIES = [
+  'Tech',
+  'Design',
+  'Data',
+  'Business',
+  'Communication',
+  'Language',
+  'General',
+];
+
+interface SkillRequestItem {
+  id: number;
+  namaSkill: string;
+  kategori: string;
+  alasan: string;
+  status: string;
+  adminNote?: string;
+  createdAt: string;
+}
+
 export default function SkillManagementPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -35,18 +55,26 @@ export default function SkillManagementPage() {
   const [skillsPossessed, setSkillsPossessed] = useState<string[]>([]);
   const [modeSesi, setModeSesi] = useState<'Online' | 'Offline' | 'Fleksibel'>('Online');
 
-  // Input states
-  const [customLearnInput, setCustomLearnInput] = useState('');
-  const [customTeachInput, setCustomTeachInput] = useState('');
-  const [availablePresetSkills, setAvailablePresetSkills] = useState<string[]>(PRESET_SKILLS);
+  // Search filter for official catalog
+  const [learnSearch, setLearnSearch] = useState('');
+  const [teachSearch, setTeachSearch] = useState('');
+  const [catalogSkills, setCatalogSkills] = useState<string[]>(FALLBACK_SKILLS);
 
-  // 1. Ambil data skill user yang sedang login (gabungkan /api/auth/me & /api/profile/skills agar tidak pernah kosong)
+  // Propose new skill to Admin
+  const [reqName, setReqName] = useState('');
+  const [reqCategory, setReqCategory] = useState('Tech');
+  const [reqReason, setReqReason] = useState('');
+  const [reqSubmitting, setReqSubmitting] = useState(false);
+  const [reqFeedback, setReqFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [myRequests, setMyRequests] = useState<SkillRequestItem[]>([]);
+
   const fetchUserSkills = async () => {
     try {
-      const [authRes, profileSkillsRes, masterRes] = await Promise.all([
+      const [authRes, profileSkillsRes, masterRes, reqRes] = await Promise.all([
         fetch('/api/auth/me', { cache: 'no-store' }),
         fetch('/api/profile/skills', { cache: 'no-store' }).catch(() => null),
         fetch('/api/skills', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/skills/request', { cache: 'no-store' }).catch(() => null),
       ]);
 
       if (!authRes.ok) {
@@ -62,6 +90,7 @@ export default function SkillManagementPage() {
         router.replace('/admin');
         return;
       }
+
       const learnSet = new Set<string>();
       const teachSet = new Set<string>();
 
@@ -94,27 +123,40 @@ export default function SkillManagementPage() {
             if (name) teachSet.add(name);
           });
         } catch {
-          // Abaikan parse error
+          // ignore
         }
       }
 
       if (masterRes && masterRes.ok) {
         try {
           const ms = await masterRes.json();
-          const masterNames = (ms?.skills || [])
-            .map((s: any) => String(s?.namaSkill || s?.nama_skill || '').trim())
-            .filter(Boolean);
+          const masterNames: string[] = Array.from(
+            new Set(
+              (ms?.skills || [])
+                .map((s: any) => String(s?.namaSkill || s?.nama_skill || '').trim())
+                .filter(Boolean)
+            )
+          );
           if (masterNames.length > 0) {
-            setAvailablePresetSkills(Array.from(new Set([...PRESET_SKILLS, ...masterNames])));
+            setCatalogSkills(masterNames.sort((a, b) => a.localeCompare(b)));
           }
         } catch {
-          // Pakai PRESET_SKILLS bawaan
+          // fallback
+        }
+      }
+
+      if (reqRes && reqRes.ok) {
+        try {
+          const rq = await reqRes.json();
+          setMyRequests(Array.isArray(rq?.requests) ? rq.requests : []);
+        } catch {
+          // ignore
         }
       }
 
       setSkillsToLearn(Array.from(learnSet));
       setSkillsPossessed(Array.from(teachSet));
-    } catch (err) {
+    } catch {
       setErrorMsg('Gagal mengambil data keahlian pengguna.');
     } finally {
       setLoading(false);
@@ -122,38 +164,43 @@ export default function SkillManagementPage() {
   };
 
   useEffect(() => {
-    fetchUserSkills();
+    void fetchUserSkills();
   }, []);
 
-  // Handlers Skill Ingin Dipelajari (LEARN)
+  const filteredLearnCatalog = useMemo(() => {
+    const q = learnSearch.trim().toLowerCase();
+    return q ? catalogSkills.filter((sk) => sk.toLowerCase().includes(q)) : catalogSkills;
+  }, [catalogSkills, learnSearch]);
+
+  const filteredTeachCatalog = useMemo(() => {
+    const q = teachSearch.trim().toLowerCase();
+    return q ? catalogSkills.filter((sk) => sk.toLowerCase().includes(q)) : catalogSkills;
+  }, [catalogSkills, teachSearch]);
+
   const addLearnSkill = (skill: string) => {
     const s = skill.trim();
     if (!s) return;
     if (!skillsToLearn.includes(s)) {
       setSkillsToLearn((prev) => [...prev, s]);
     }
-    setCustomLearnInput('');
   };
 
   const removeLearnSkill = (skill: string) => {
     setSkillsToLearn((prev) => prev.filter((item) => item !== skill));
   };
 
-  // Handlers Skill yang Dikuasai (TEACH)
   const addTeachSkill = (skill: string) => {
     const s = skill.trim();
     if (!s) return;
     if (!skillsPossessed.includes(s)) {
       setSkillsPossessed((prev) => [...prev, s]);
     }
-    setCustomTeachInput('');
   };
 
   const removeTeachSkill = (skill: string) => {
     setSkillsPossessed((prev) => prev.filter((item) => item !== skill));
   };
 
-  // 2. Simpan Pembaruan Skill
   const handleSaveSkills = async () => {
     if (skillsToLearn.length === 0) {
       setErrorMsg('Pilih minimal 1 skill yang ingin kamu pelajari.');
@@ -165,19 +212,6 @@ export default function SkillManagementPage() {
     setSuccessMsg('');
 
     try {
-      // Pastikan master skill terdaftar ke database
-      const allUniqueSkills = Array.from(new Set([...skillsToLearn, ...skillsPossessed]));
-      await Promise.all(
-        allUniqueSkills.map((sk) =>
-          fetch('/api/skills', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ namaSkill: sk, kategori: 'General' }),
-          })
-        )
-      );
-
-      // Simpan asosiasi relasi skill ke profil user
       const res = await fetch('/api/profile/onboarding/step2', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -190,16 +224,55 @@ export default function SkillManagementPage() {
 
       if (res.ok) {
         window.dispatchEvent(new Event('profile-updated'));
-        setSuccessMsg('✓ Data keahlian berhasil diperbarui dan tersimpan ke profil!');
+        setSuccessMsg('Data keahlian berhasil diperbarui dan tersimpan ke profil.');
         setTimeout(() => setSuccessMsg(''), 4000);
       } else {
         const d = await res.json();
         setErrorMsg(d.message || 'Gagal menyimpan perubahan.');
       }
-    } catch (err) {
+    } catch {
       setErrorMsg('Terjadi kendala koneksi server.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleProposeSkill = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = reqName.trim();
+    if (!clean) return;
+
+    setReqSubmitting(true);
+    setReqFeedback(null);
+
+    try {
+      const res = await fetch('/api/skills/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          namaSkill: clean,
+          kategori: reqCategory,
+          alasan: reqReason.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setReqFeedback({ type: 'error', text: data.message || 'Gagal mengirim usulan skill.' });
+        return;
+      }
+      setReqFeedback({
+        type: 'success',
+        text: data.message || `Usulan "${clean}" terkirim untuk ditinjau Admin.`,
+      });
+      if (data.request) {
+        setMyRequests((prev) => [data.request, ...prev]);
+      }
+      setReqName('');
+      setReqReason('');
+    } catch {
+      setReqFeedback({ type: 'error', text: 'Kendala jaringan saat mengirim usulan skill.' });
+    } finally {
+      setReqSubmitting(false);
     }
   };
 
@@ -208,7 +281,7 @@ export default function SkillManagementPage() {
       <div className="min-h-screen flex items-center justify-center bg-canvas">
         <div className="flex flex-col items-center gap-3 text-ink-muted">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <p className="text-sm font-semibold">Memuat data keahlian Mentora...</p>
+          <p className="text-sm font-semibold">Memuat katalog keahlian Mentora...</p>
         </div>
       </div>
     );
@@ -219,8 +292,6 @@ export default function SkillManagementPage() {
       <Navbar />
 
       <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1">
-        
-        {/* Navigasi Balik ke Dashboard */}
         <div className="mb-6">
           <Link
             href="/dashboard?tab=skills"
@@ -236,17 +307,18 @@ export default function SkillManagementPage() {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-canvas border border-line text-primary text-xs font-bold uppercase tracking-wider">
               <Layers className="w-3.5 h-3.5" />
-              <span>PENGELOLAAN SKILL</span>
+              <span>KATALOG SKILL RESMI ({catalogSkills.length})</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
               Keahlian &amp; Minat Belajar
             </h1>
             <p className="text-xs sm:text-sm text-ink-muted max-w-2xl leading-relaxed">
-              Atur skill yang ingin kamu pelajari dan kuasai untuk memudahkan sistem mencocokkan teman belajar dua arah.
+              Pilih keahlian dari katalog terkurasi Mentora agar pencocokan mentor dan partner belajar tetap rapi, relevan, dan akurat.
             </p>
           </div>
 
           <button
+            type="button"
             onClick={handleSaveSkills}
             disabled={saving}
             className="w-full sm:w-auto px-6 py-3 rounded-2xl action-primary text-xs font-bold shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-60 whitespace-nowrap"
@@ -256,24 +328,22 @@ export default function SkillManagementPage() {
           </button>
         </div>
 
-        {/* Feedback Alerts */}
         {successMsg && (
-          <div className="mb-6 p-4 rounded-2xl bg-success-tint border border-line text-ink-secondary text-xs font-semibold flex items-center gap-2.5">
+          <div className="mb-6 p-4 rounded-2xl bg-success-tint border border-success-soft text-success text-xs font-semibold flex items-center gap-2.5">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-success" />
             <span>{successMsg}</span>
           </div>
         )}
         {errorMsg && (
           <div className="mb-6 p-4 rounded-2xl bg-danger-tint border border-danger-soft text-danger text-xs font-semibold flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0 text-danger-accent" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-danger" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {/* 2-Columns Grid: LEARN vs TEACH */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-          
-          {/* Card 1: Skill Ingin Dipelajari (LEARN / Mentee) */}
+          {/* Card 1: Skill Ingin Dipelajari */}
           <div className="bg-surface rounded-3xl p-6 sm:p-7 border border-line shadow-sm flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-line mb-5">
@@ -283,7 +353,7 @@ export default function SkillManagementPage() {
                   </div>
                   <div>
                     <h2 className="text-base font-bold text-ink">Skill yang Ingin Dipelajari</h2>
-                    <p className="text-[11px] text-ink-muted">Target belajar kamu saat ini (Mentee)</p>
+                    <p className="text-[11px] text-ink-muted">Target belajar kamu saat ini</p>
                   </div>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-canvas text-primary border border-line text-xs font-bold">
@@ -291,8 +361,7 @@ export default function SkillManagementPage() {
                 </span>
               </div>
 
-              {/* Chips Container */}
-              <div className="min-h-[100px] p-4 rounded-2xl bg-canvas border border-line mb-5">
+              <div className="min-h-[92px] p-4 rounded-2xl bg-canvas border border-line mb-5">
                 {skillsToLearn.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {skillsToLearn.map((skill) => (
@@ -313,79 +382,72 @@ export default function SkillManagementPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className="h-full flex items-center justify-center text-xs text-ink-muted italic py-6">
-                    Belum ada skill yang dipilih. Pilih dari daftar atau ketik skill baru.
+                  <div className="h-full flex items-center justify-center text-xs text-ink-muted italic py-4">
+                    Belum ada skill yang dipilih. Pilih dari katalog resmi di bawah.
                   </div>
                 )}
               </div>
 
-              {/* Input Custom Skill */}
-              <div className="mb-5">
-                <label className="block text-xs font-bold text-ink-secondary mb-1.5">
-                  Tambah Skill Kustom
+              {/* Search Official Catalog */}
+              <div className="mb-3">
+                <label className="sr-only" htmlFor="search-learn-skill">
+                  Cari skill di katalog
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted" />
                   <input
-                    type="text"
-                    value={customLearnInput}
-                    onChange={(e) => setCustomLearnInput(e.target.value)}
-                    placeholder="mis. React.js, Akuntansi..."
-                    className="flex-1 px-3.5 py-2 rounded-xl border border-line text-xs focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addLearnSkill(customLearnInput);
-                      }
-                    }}
+                    id="search-learn-skill"
+                    type="search"
+                    value={learnSearch}
+                    onChange={(e) => setLearnSearch(e.target.value)}
+                    placeholder="Cari skill di katalog resmi Mentora..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-line bg-canvas text-xs text-ink focus:bg-surface focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
                   />
-                  <button
-                    type="button"
-                    onClick={() => addLearnSkill(customLearnInput)}
-                    className="px-4 py-2 rounded-xl action-primary text-xs font-bold transition flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah</span>
-                  </button>
                 </div>
               </div>
 
-              {/* Presets Quick Picker */}
               <div>
                 <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block mb-2">
-                  Rekomendasi Cepat:
+                  Katalog Resmi ({filteredLearnCatalog.length}):
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {availablePresetSkills.map((sk) => {
-                    const isSelected = skillsToLearn.includes(sk);
-                    return (
-                      <button
-                        key={sk}
-                        type="button"
-                        onClick={() => (isSelected ? removeLearnSkill(sk) : addLearnSkill(sk))}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border flex items-center gap-1 ${
-                          isSelected
-                            ? 'bg-primary-tint text-primary border-primary'
-                            : 'bg-surface text-ink-secondary border-line hover:border-ink-muted'
-                        }`}
-                      >
-                        {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                        <span>{sk}</span>
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto pr-1">
+                  {filteredLearnCatalog.length > 0 ? (
+                    filteredLearnCatalog.map((sk) => {
+                      const isSelected = skillsToLearn.includes(sk);
+                      return (
+                        <button
+                          key={sk}
+                          type="button"
+                          onClick={() => (isSelected ? removeLearnSkill(sk) : addLearnSkill(sk))}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition border flex items-center gap-1 ${
+                            isSelected
+                              ? 'bg-primary-tint text-primary border-primary'
+                              : 'bg-surface text-ink-secondary border-line hover:border-ink-muted'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                          <span>{sk}</span>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <p className="text-xs text-ink-muted py-2">
+                      Tidak ditemukan di katalog. Kamu bisa mengusulkannya ke Admin di bagian bawah.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Card 2: Skill yang Sudah Dikuasai (TEACH / Mentor) */}
+          {/* Card 2: Skill yang Sudah Dikuasai */}
           <div className="bg-surface rounded-3xl p-6 sm:p-7 border border-line/80 shadow-sm flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-line mb-5">
                 <div className="flex items-center gap-2.5">
                   <div>
                     <h2 className="text-base font-bold text-ink">Skill yang Sudah Dimiliki</h2>
-                    <p className="text-[11px] text-ink-muted">Keahlian yang bisa diajarkan (Mentor)</p>
+                    <p className="text-[11px] text-ink-muted">Keahlian yang dikuasai &amp; dapat diajarkan</p>
                   </div>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-canvas text-ink-secondary text-xs font-bold">
@@ -393,8 +455,7 @@ export default function SkillManagementPage() {
                 </span>
               </div>
 
-              {/* Chips Container */}
-              <div className="min-h-[100px] p-4 rounded-2xl bg-canvas/70 border border-line/70 mb-5">
+              <div className="min-h-[92px] p-4 rounded-2xl bg-canvas/70 border border-line/70 mb-5">
                 {skillsPossessed.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {skillsPossessed.map((skill) => (
@@ -415,72 +476,159 @@ export default function SkillManagementPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className="h-full flex items-center justify-center text-xs text-ink-muted italic py-6">
-                    Belum ada keahlian yang dimasukkan. Pilih dari rekomendasi di bawah.
+                  <div className="h-full flex items-center justify-center text-xs text-ink-muted italic py-4">
+                    Belum ada keahlian yang dipilih. Pilih dari katalog resmi di bawah.
                   </div>
                 )}
               </div>
 
-              {/* Input Custom Skill */}
-              <div className="mb-5">
-                <label className="block text-xs font-bold text-ink-secondary mb-1.5">
-                  Tambah Skill Kustom
+              <div className="mb-3">
+                <label className="sr-only" htmlFor="search-teach-skill">
+                  Cari skill yang dikuasai di katalog
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted" />
                   <input
-                    type="text"
-                    value={customTeachInput}
-                    onChange={(e) => setCustomTeachInput(e.target.value)}
-                    placeholder="mis. Flutter, Copywriting..."
-                    className="flex-1 px-3.5 py-2 rounded-xl border border-line text-xs focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addTeachSkill(customTeachInput);
-                      }
-                    }}
+                    id="search-teach-skill"
+                    type="search"
+                    value={teachSearch}
+                    onChange={(e) => setTeachSearch(e.target.value)}
+                    placeholder="Cari skill yang dikuasai di katalog resmi..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-line bg-canvas text-xs text-ink focus:bg-surface focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
                   />
-                  <button
-                    type="button"
-                    onClick={() => addTeachSkill(customTeachInput)}
-                    className="px-4 py-2 rounded-xl action-primary text-xs font-bold transition flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah</span>
-                  </button>
                 </div>
               </div>
 
-              {/* Presets Quick Picker */}
               <div>
                 <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block mb-2">
-                  Rekomendasi Cepat:
+                  Katalog Resmi ({filteredTeachCatalog.length}):
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {availablePresetSkills.map((sk) => {
-                    const isSelected = skillsPossessed.includes(sk);
-                    return (
-                      <button
-                        key={sk}
-                        type="button"
-                        onClick={() => (isSelected ? removeTeachSkill(sk) : addTeachSkill(sk))}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border flex items-center gap-1 ${
-                          isSelected
-                            ? 'bg-primary-tint text-primary border-primary'
-                            : 'bg-surface text-ink-secondary border-line hover:border-subtle'
-                        }`}
-                      >
-                        {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                        <span>{sk}</span>
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto pr-1">
+                  {filteredTeachCatalog.length > 0 ? (
+                    filteredTeachCatalog.map((sk) => {
+                      const isSelected = skillsPossessed.includes(sk);
+                      return (
+                        <button
+                          key={sk}
+                          type="button"
+                          onClick={() => (isSelected ? removeTeachSkill(sk) : addTeachSkill(sk))}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition border flex items-center gap-1 ${
+                            isSelected
+                              ? 'bg-primary-tint text-primary border-primary'
+                              : 'bg-surface text-ink-secondary border-line hover:border-subtle'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                          <span>{sk}</span>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <p className="text-xs text-ink-muted py-2">
+                      Tidak ditemukan di katalog. Kamu bisa mengusulkannya ke Admin di bawah.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
           </div>
-
         </div>
+
+        {/* Usulkan Skill Baru ke Admin */}
+        <section className="bg-surface rounded-3xl p-6 sm:p-7 border border-line shadow-sm mb-8 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-ink flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-primary" />
+                <span>Skill yang Kamu Cari Belum Ada? Usulkan ke Admin</span>
+              </h2>
+              <p className="text-xs text-ink-muted mt-0.5 max-w-2xl">
+                Untuk menjaga katalog Mentora tetap rapi tanpa duplikat atau entri acak, penambahan skill baru ditinjau terlebih dahulu oleh Admin sebelum tersedia untuk semua pengguna.
+              </p>
+            </div>
+          </div>
+
+          {reqFeedback && (
+            <div
+              className={`rounded-xl px-4 py-3 text-xs font-semibold border ${
+                reqFeedback.type === 'success'
+                  ? 'bg-success-tint border-success-soft text-success'
+                  : 'bg-danger-tint border-danger-soft text-danger'
+              }`}
+            >
+              {reqFeedback.text}
+            </div>
+          )}
+
+          <form onSubmit={handleProposeSkill} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <input
+              type="text"
+              value={reqName}
+              onChange={(e) => setReqName(e.target.value)}
+              placeholder="Nama skill yang diusulkan (mis. Flutter, Copywriting)"
+              required
+              minLength={2}
+              maxLength={60}
+              className="sm:col-span-4 px-3.5 py-2.5 rounded-xl border border-line bg-canvas text-xs text-ink focus:bg-surface focus:border-primary outline-none"
+            />
+            <select
+              aria-label="Kategori skill yang diusulkan"
+              value={reqCategory}
+              onChange={(e) => setReqCategory(e.target.value)}
+              className="sm:col-span-3 px-3 py-2.5 rounded-xl border border-line bg-canvas text-xs font-semibold text-ink focus:bg-surface focus:border-primary outline-none"
+            >
+              {SKILL_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  Kategori: {c}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={reqReason}
+              onChange={(e) => setReqReason(e.target.value)}
+              placeholder="Deskripsi singkat (opsional)"
+              maxLength={140}
+              className="sm:col-span-3 px-3.5 py-2.5 rounded-xl border border-line bg-canvas text-xs text-ink focus:bg-surface focus:border-primary outline-none"
+            />
+            <button
+              type="submit"
+              disabled={reqSubmitting || !reqName.trim()}
+              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl action-primary text-xs font-bold disabled:opacity-60 transition"
+            >
+              {reqSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              <span>Usulkan</span>
+            </button>
+          </form>
+
+          {myRequests.length > 0 && (
+            <div className="pt-3 border-t border-line space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                Status Usulan Skill Kamu
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {myRequests.slice(0, 6).map((r) => (
+                  <span
+                    key={r.id}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                      r.status === 'APPROVED'
+                        ? 'border-success-soft bg-success-tint text-success'
+                        : r.status === 'REJECTED'
+                          ? 'border-danger-soft bg-danger-tint text-danger'
+                          : 'border-warning-soft bg-warning-tint text-warning-accent'
+                    }`}
+                  >
+                    <Clock className="w-3 h-3" />
+                    <span>{r.namaSkill}</span>
+                    <span className="opacity-75">
+                      ({r.status === 'APPROVED' ? 'Disetujui' : r.status === 'REJECTED' ? 'Ditolak' : 'Menunggu Admin'})
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
 
         {/* Preferensi Pelaksanaan Sesi */}
         <div className="bg-surface rounded-3xl p-6 sm:p-7 border border-line shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6 mb-8">
@@ -499,7 +647,7 @@ export default function SkillManagementPage() {
                 onClick={() => setModeSesi(mode)}
                 className={`py-2 px-5 rounded-xl text-xs font-bold transition-all text-center border ${
                   modeSesi === mode
-                    ? 'border-primary bg-canvas text-ink shadow-xs'
+                    ? 'border-primary bg-primary-tint text-primary shadow-xs'
                     : 'border-line bg-surface text-ink-secondary hover:bg-canvas'
                 }`}
               >
@@ -512,7 +660,7 @@ export default function SkillManagementPage() {
         {/* Bottom Actions */}
         <div className="flex items-center justify-between pt-2">
           <Link
-            href="/dashboard"
+            href="/dashboard?tab=skills"
             className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-xs font-bold text-ink-secondary shadow-2xs transition hover:border-primary hover:text-primary active:scale-[0.98]"
           >
             <ArrowLeft className="w-4 h-4 text-primary" />
@@ -520,6 +668,7 @@ export default function SkillManagementPage() {
           </Link>
 
           <button
+            type="button"
             onClick={handleSaveSkills}
             disabled={saving}
             className="px-7 py-3 rounded-2xl action-primary text-xs font-bold shadow-md hover:shadow-lg transition flex items-center gap-2 disabled:opacity-60"
@@ -528,7 +677,6 @@ export default function SkillManagementPage() {
             <span>Simpan Perubahan Skill</span>
           </button>
         </div>
-
       </main>
 
       <Footer workspace />

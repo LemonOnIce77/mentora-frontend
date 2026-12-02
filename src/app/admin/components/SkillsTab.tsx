@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Edit3, Plus, Search, Trash2, X } from "lucide-react";
+import { Check, Edit3, Plus, Search, Trash2, X } from "lucide-react";
 
 export interface ManagedSkillItem {
   id: number;
@@ -11,8 +11,19 @@ export interface ManagedSkillItem {
   usageCount: number;
 }
 
+export interface SkillRequestItem {
+  id: number;
+  namaSkill: string;
+  kategori: string;
+  alasan: string;
+  requestedByName: string;
+  status: string;
+  createdAt: string;
+}
+
 type Props = {
   skills: ManagedSkillItem[];
+  skillRequests?: SkillRequestItem[];
   onCreateSkill: (payload: {
     namaSkill: string;
     kategori: string;
@@ -25,6 +36,7 @@ type Props = {
     deskripsi: string;
   }) => Promise<void>;
   onDeleteSkill: (id: number) => Promise<void>;
+  onReviewSkillRequest?: (id: number, action: "APPROVE" | "REJECT") => Promise<void>;
 };
 
 const CATEGORIES = [
@@ -39,9 +51,11 @@ const CATEGORIES = [
 
 export default function SkillsTab({
   skills,
+  skillRequests = [],
   onCreateSkill,
   onUpdateSkill,
   onDeleteSkill,
+  onReviewSkillRequest,
 }: Props) {
   const [query, setQuery] = useState("");
   const [catFilter, setCatFilter] = useState("ALL");
@@ -51,6 +65,12 @@ export default function SkillsTab({
   const [kategori, setKategori] = useState("Tech");
   const [deskripsi, setDeskripsi] = useState("");
   const [saving, setSaving] = useState(false);
+  const [reviewingReqId, setReviewingReqId] = useState<number | null>(null);
+
+  const pendingRequests = useMemo(
+    () => skillRequests.filter((r) => r.status === "PENDING"),
+    [skillRequests],
+  );
 
   const categoriesAvailable = useMemo(() => {
     const set = new Set<string>(CATEGORIES);
@@ -216,6 +236,78 @@ export default function SkillsTab({
 
       {/* Katalog Skill Terdaftar */}
       <div className="space-y-4">
+        {pendingRequests.length > 0 && onReviewSkillRequest && (
+          <section className="rounded-xl border border-warning-soft bg-warning-tint p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-ink">
+                  Usulan skill dari pengguna ({pendingRequests.length})
+                </h2>
+                <p className="text-xs text-ink-secondary">
+                  Setujui agar masuk katalog resmi Mentora, atau tolak jika tidak relevan.
+                </p>
+              </div>
+            </div>
+            <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+              {pendingRequests.map((req) => (
+                <li
+                  key={req.id}
+                  className="flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-ink">{req.namaSkill}</span>
+                      <span className="rounded-md border border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-ink-secondary">
+                        {req.kategori}
+                      </span>
+                      <span className="text-[11px] text-ink-muted">
+                        Diusulkan oleh {req.requestedByName}
+                      </span>
+                    </div>
+                    {req.alasan && (
+                      <p className="mt-1 text-xs text-ink-secondary">{req.alasan}</p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={reviewingReqId === req.id}
+                      onClick={async () => {
+                        setReviewingReqId(req.id);
+                        try {
+                          await onReviewSkillRequest(req.id, "APPROVE");
+                        } finally {
+                          setReviewingReqId(null);
+                        }
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-bold text-white hover:bg-primary-accent disabled:opacity-60"
+                    >
+                      <Check aria-hidden="true" className="size-3.5" />
+                      <span>Setujui</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reviewingReqId === req.id}
+                      onClick={async () => {
+                        setReviewingReqId(req.id);
+                        try {
+                          await onReviewSkillRequest(req.id, "REJECT");
+                        } finally {
+                          setReviewingReqId(null);
+                        }
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-danger-soft bg-danger-tint px-3 text-xs font-semibold text-danger hover:bg-danger-soft disabled:opacity-60"
+                    >
+                      <X aria-hidden="true" className="size-3.5" />
+                      <span>Tolak</span>
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <label htmlFor="skill-cat-filter" className="sr-only">

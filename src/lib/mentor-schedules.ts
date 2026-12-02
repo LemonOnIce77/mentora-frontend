@@ -29,8 +29,13 @@ export interface BookedSessionRecord {
   metode: "Online" | "Offline" | string;
   lokasi: string;
   topik?: string;
-  status: "PENDING" | "CONFIRMED" | "REJECTED" | "BOOKED" | string;
+  status: "PENDING" | "CONFIRMED" | "REJECTED" | "BOOKED" | "COMPLETED" | string;
   createdAt: string;
+  review?: {
+    rating: number;
+    comment: string;
+    createdAt: string;
+  } | null;
 }
 
 export const AVAILABILITY_STORAGE_KEY = "mentora_mentor_availability_slots";

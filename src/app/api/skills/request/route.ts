@@ -1,0 +1,205 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getAuthUser } from '@/lib/auth';
+
+export const dynamic = 'force-dynamic';
+
+function mapRequest(row: {
+  id: bigint;
+  nama_skill: string;
+  kategori: string;
+  alasan: string | null;
+  requested_by_id: bigint;
+  requested_by_name: string;
+  status: string;
+  admin_note: string | null;
+  created_at: Date;
+  reviewed_at: Date | null;
+}) {
+  return {
+    id: Number(row.id),
+    namaSkill: row.nama_skill,
+    kategori: row.kategori,
+    alasan: row.alasan || '',
+    requestedById: Number(row.requested_by_id),
+    requestedByName: row.requested_by_name,
+    status: row.status,
+    adminNote: row.admin_note || '',
+    createdAt: row.created_at.toISOString(),
+    reviewedAt: row.reviewed_at ? row.reviewed_at.toISOString() : null,
+  };
+}
+
+export async function GET(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) {
+    return NextResponse.json({ message: 'Autentikasi diperlukan.' }, { status: 401 });
+  }
+  const isAdmin = (user.role || '').toUpperCase() === 'ADMIN';
+
+  try {
+    const rows = await prisma.skill_requests.findMany({
+      where: isAdmin ? undefined : { requested_by_id: BigInt(user.id) },
+      orderBy: { created_at: 'desc' },
+    });
+    return NextResponse.json(
+      { requests: rows.map(mapRequest) },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  } catch (error) {
+    console.error('GET /api/skills/request error:', error);
+    return NextResponse.json({ requests: [] }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) {
+    return NextResponse.json({ message: 'Autentikasi diperlukan.' }, { status: 401 });
+  }
+  if ((user.role || '').toUpperCase() === 'ADMIN') {
+    return NextResponse.json(
+      { message: 'Admin dapat menambahkan skill langsung melalui katalog master skill.' },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const namaSkill = String(body.namaSkill || '').trim();
+    const kategori = String(body.kategori || 'General').trim() || 'General';
+    const alasan = String(body.alasan || '').trim();
+
+    if (!namaSkill || namaSkill.length < 2 || namaSkill.length > 60) {
+      return NextResponse.json(
+        { message: 'Nama skill harus antara 2 sampai 60 karakter.' },
+        { status: 400 }
+      );
+    }
+
+    const existingSkills = await prisma.skills.findMany({
+      select: { nama_skill: true },
+    });
+    const alreadyExists = existingSkills.some(
+      (s) => s.nama_skill.trim().toLowerCase() === namaSkill.toLowerCase()
+    );
+    if (alreadyExists) {
+      return NextResponse.json(
+        { message: `Skill "${namaSkill}" sudah tersedia di katalog resmi Mentora.` },
+        { status: 409 }
+      );
+    }
+
+    const pendingRequests = await prisma.skill_requests.findMany({
+      where: { status: 'PENDING' },
+      select: { nama_skill: true },
+    });
+    const alreadyPending = pendingRequests.some(
+      (r) => r.nama_skill.trim().toLowerCase() === namaSkill.toLowerCase()
+    );
+    if (alreadyPending) {
+      return NextResponse.json(
+        { message: `Usulan skill "${namaSkill}" sudah masuk antrean tinjauan Admin.` },
+        { status: 409 }
+      );
+    }
+
+    const created = await prisma.skill_requests.create({
+      data: {
+        nama_skill: namaSkill,
+        kategori,
+        alasan: alasan || null,
+        requested_by_id: BigInt(user.id),
+        requested_by_name: user.namaLengkap || user.namaPanggilan || user.email || 'Mahasiswa',
+        status: 'PENDING',
+      },
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: `Usulan skill "${namaSkill}" terkirim dan menunggu persetujuan Admin.`,
+        request: mapRequest(created),
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error('POST /api/skills/request error:', error);
+    return NextResponse.json({ message: 'Gagal mengirim usulan skill.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const admin = await getAuthUser(req);
+  if (!admin || (admin.role || '').toUpperCase() !== 'ADMIN') {
+    return NextResponse.json(
+      { message: 'Hanya admin yang dapat meninjau usulan skill.' },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const id = Number(body.id);
+    const action = String(body.action || '').toUpperCase();
+    const adminNote = String(body.adminNote || '').trim();
+
+    if (!Number.isFinite(id) || (action !== 'APPROVE' && action !== 'REJECT')) {
+      return NextResponse.json({ message: 'Parameter tinjauan tidak valid.' }, { status: 400 });
+    }
+
+    const existing = await prisma.skill_requests.findUnique({ where: { id: BigInt(id) } });
+    if (!existing) {
+      return NextResponse.json({ message: 'Usulan skill tidak ditemukan.' }, { status: 404 });
+    }
+
+    let createdSkill: { id: number; namaSkill: string; kategori: string; deskripsi: string; usageCount: number } | null = null;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (action === 'APPROVE') {
+        const sk = await tx.skills.upsert({
+          where: { nama_skill: existing.nama_skill },
+          update: {
+            kategori: existing.kategori || 'General',
+            deskripsi: existing.alasan || `Keahlian ${existing.nama_skill}`,
+          },
+          create: {
+            nama_skill: existing.nama_skill,
+            kategori: existing.kategori || 'General',
+            deskripsi: existing.alasan || `Keahlian ${existing.nama_skill}`,
+          },
+          include: { _count: { select: { user_skills: true } } },
+        });
+        createdSkill = {
+          id: Number(sk.id),
+          namaSkill: sk.nama_skill,
+          kategori: sk.kategori,
+          deskripsi: sk.deskripsi || '',
+          usageCount: sk._count.user_skills,
+        };
+      }
+
+      return tx.skill_requests.update({
+        where: { id: BigInt(id) },
+        data: {
+          status: action === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+          admin_note:
+            adminNote ||
+            (action === 'APPROVE'
+              ? 'Disetujui dan ditambahkan ke katalog resmi Mentora.'
+              : 'Belum sesuai dengan standar katalog keahlian Mentora.'),
+          reviewed_at: new Date(),
+        },
+      });
+    });
+
+    return NextResponse.json({
+      success: true,
+      request: mapRequest(updated),
+      skill: createdSkill,
+    });
+  } catch (error) {
+    console.error('PATCH /api/skills/request error:', error);
+    return NextResponse.json({ message: 'Gagal memproses usulan skill.' }, { status: 500 });
+  }
+}

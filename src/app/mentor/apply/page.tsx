@@ -105,7 +105,7 @@ export default function MentorApplyPage() {
             .map((s: any) => String(s?.namaSkill || s?.nama_skill || "").trim())
             .filter(Boolean);
           if (names.length > 0) {
-            setRegisteredSkills(Array.from(new Set([...DEFAULT_REGISTERED_SKILLS, ...names])));
+            setRegisteredSkills(Array.from(new Set(names)));
           }
         } catch {
           // Pakai daftar bawaan

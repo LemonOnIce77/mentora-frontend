@@ -10,7 +10,10 @@ import AccountsTab, { type AdminAccountItem } from "./components/AccountsTab";
 import VerificationTab from "./components/VerificationTab";
 import MentorsTab from "./components/MentorsTab";
 import SchedulesTab from "./components/SchedulesTab";
-import SkillsTab, { type ManagedSkillItem } from "./components/SkillsTab";
+import SkillsTab, {
+  type ManagedSkillItem,
+  type SkillRequestItem,
+} from "./components/SkillsTab";
 import CertificatesTab, {
   type CertificateRequestItem,
 } from "./components/CertificatesTab";
@@ -56,6 +59,7 @@ export default function AdminPage() {
   const [scheduleSlots, setScheduleSlots] = useState<AvailabilitySlot[]>([]);
   const [bookedSessions, setBookedSessions] = useState<BookedSessionRecord[]>([]);
   const [skillsList, setSkillsList] = useState<ManagedSkillItem[]>([]);
+  const [skillRequests, setSkillRequests] = useState<SkillRequestItem[]>([]);
   const [certificatesList, setCertificatesList] = useState<
     CertificateRequestItem[]
   >([]);
@@ -99,6 +103,7 @@ export default function AdminPage() {
         mentorRes,
         usersRes,
         skillsRes,
+        skillReqsRes,
         certsRes,
         schedRes,
         sessionsRes,
@@ -107,10 +112,16 @@ export default function AdminPage() {
         fetch("/api/mentor/list", { cache: "no-store" }).catch(() => null),
         fetch("/api/admin/users", { cache: "no-store" }).catch(() => null),
         fetch("/api/admin/skills", { cache: "no-store" }).catch(() => null),
+        fetch("/api/skills/request", { cache: "no-store" }).catch(() => null),
         fetch("/api/admin/certificates", { cache: "no-store" }).catch(() => null),
         fetch("/api/schedules", { cache: "no-store" }).catch(() => null),
         fetch("/api/sessions", { cache: "no-store" }).catch(() => null),
       ]);
+
+      if (skillReqsRes && skillReqsRes.ok) {
+        const srData = await skillReqsRes.json();
+        setSkillRequests(Array.isArray(srData.requests) ? srData.requests : []);
+      }
 
       // 1. Pengajuan Mentor (data asli dari database)
       if (appRes && appRes.ok) {
@@ -429,6 +440,40 @@ export default function AdminPage() {
     }
   };
 
+  const handleReviewSkillRequest = async (
+    id: number,
+    action: "APPROVE" | "REJECT",
+  ) => {
+    const res = await fetch("/api/skills/request", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSkillRequests((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, status: action === "APPROVE" ? "APPROVED" : "REJECTED" } : r)),
+      );
+      if (action === "APPROVE" && data.skill) {
+        setSkillsList((prev) => [
+          data.skill,
+          ...prev.filter((s) => s.id !== data.skill.id),
+        ]);
+      }
+      pushToast({
+        tone: action === "APPROVE" ? "success" : "danger",
+        title:
+          action === "APPROVE"
+            ? "Usulan skill disetujui"
+            : "Usulan skill ditolak",
+        message:
+          action === "APPROVE"
+            ? `Skill "${data.request?.namaSkill || ""}" kini tersedia untuk semua Mentee & Mentor.`
+            : `Usulan skill "${data.request?.namaSkill || ""}" telah ditolak.`,
+      });
+    }
+  };
+
   // Review Sertifikat
   const handleReviewCertificate = async (
     id: string,
@@ -595,9 +640,11 @@ export default function AdminPage() {
           {tab === "skills" && (
             <SkillsTab
               skills={skillsList}
+              skillRequests={skillRequests}
               onCreateSkill={handleCreateSkill}
               onUpdateSkill={handleUpdateSkill}
               onDeleteSkill={handleDeleteSkill}
+              onReviewSkillRequest={handleReviewSkillRequest}
             />
           )}
 

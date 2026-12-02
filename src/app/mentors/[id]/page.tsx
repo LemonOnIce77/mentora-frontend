@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import BookingModal from '@/components/BookingModal';
-import { Award, BookOpen, Calendar, Loader2, AlertCircle } from 'lucide-react';
+import { Award, BookOpen, Briefcase, Calendar, ExternalLink, Loader2, AlertCircle, Star } from 'lucide-react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -27,6 +27,16 @@ interface MentorSkill {
   };
 }
 
+interface MentorReviewItem {
+  id: number;
+  sessionId: string;
+  menteeName: string;
+  skill: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
 interface MentorDetail {
   id: number;
   namaLengkap: string;
@@ -37,8 +47,15 @@ interface MentorDetail {
   semester?: string;
   domisili?: string;
   bio?: string;
+  pengalamanMengajar?: string;
+  tahunPengalaman?: number;
+  tautanPortofolio?: string;
   fotoProfil?: string;
   totalPoin: number;
+  completedSessionsCount?: number;
+  averageRating?: number;
+  reviewCount?: number;
+  reviews?: MentorReviewItem[];
   modeSesi?: string;
   statusMentor: string;
   skills: MentorSkill[];
@@ -250,9 +267,21 @@ export default function MentorDetailPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 pb-2">
-                <div className="px-4 py-2 rounded-2xl bg-canvas border border-line text-ink-secondary text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
-                  <Award className="w-4 h-4 text-ink-muted" />
+              <div className="flex flex-wrap items-center gap-2 pb-2">
+                <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-300/60 text-amber-800 text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                  <span>
+                    {mentor.reviewCount && mentor.reviewCount > 0
+                      ? `${(mentor.averageRating || 0).toFixed(1)} (${mentor.reviewCount} ulasan)`
+                      : 'Belum ada rating'}
+                  </span>
+                </div>
+                <div className="px-3.5 py-2 rounded-2xl bg-canvas border border-line text-ink-secondary text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
+                  <CheckCircle2 className="w-4 h-4 text-success" />
+                  <span>{mentor.completedSessionsCount || 0} Sesi Selesai</span>
+                </div>
+                <div className="px-3.5 py-2 rounded-2xl bg-primary-soft border border-primary/25 text-primary text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
+                  <Award className="w-4 h-4 text-primary" />
                   <span>{mentor.totalPoin || 0} EduPoints</span>
                 </div>
               </div>
@@ -308,7 +337,40 @@ export default function MentorDetailPage() {
               </p>
             </div>
 
-            <div className="pt-6 space-y-4">
+            {/* Pengalaman Mengajar & Portofolio */}
+            <div className="py-6 border-b border-line space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-primary" />
+                  <span>Pengalaman Mengajar &amp; Mentoring</span>
+                </h2>
+                {mentor.tahunPengalaman ? (
+                  <span className="rounded-full border border-primary/25 bg-primary-soft px-3 py-1 text-[11px] font-bold text-primary">
+                    {mentor.tahunPengalaman}+ Tahun Pengalaman
+                  </span>
+                ) : null}
+              </div>
+              <div className="rounded-2xl border border-line bg-canvas p-4 space-y-2.5">
+                <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-wrap">
+                  {mentor.pengalamanMengajar ||
+                    'Berpengalaman membimbing sesama mahasiswa dalam proyek kuliah, praktikum, dan pendalaman materi.'}
+                </p>
+                {mentor.tautanPortofolio &&
+                  /^https?:\/\//i.test(mentor.tautanPortofolio) && (
+                    <a
+                      href={mentor.tautanPortofolio}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Lihat Portofolio Mentor</span>
+                    </a>
+                  )}
+              </div>
+            </div>
+
+            <div className="py-6 border-b border-line space-y-4">
               <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-primary" />
                 <span>Keahlian yang Diajarkan</span>
@@ -341,6 +403,76 @@ export default function MentorDetailPage() {
                 <p className="text-xs text-ink-muted italic">
                   Belum ada rincian keahlian yang ditambahkan.
                 </p>
+              )}
+            </div>
+
+            {/* Ulasan & Rating Mentee */}
+            <div className="pt-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider flex items-center gap-2">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                  <span>Ulasan &amp; Rating dari Mentee</span>
+                </h2>
+                {mentor.reviewCount && mentor.reviewCount > 0 ? (
+                  <span className="text-xs font-bold text-ink-secondary">
+                    Rata-rata <strong className="text-ink">{(mentor.averageRating || 0).toFixed(1)}/5</strong> dari {mentor.reviewCount} ulasan
+                  </span>
+                ) : null}
+              </div>
+
+              {mentor.reviews && mentor.reviews.length > 0 ? (
+                <div className="grid grid-cols-1 gap-3">
+                  {mentor.reviews.map((rev) => (
+                    <article
+                      key={rev.id}
+                      className="rounded-2xl border border-line bg-canvas p-4 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-ink">
+                            {rev.menteeName}
+                          </span>
+                          <span className="rounded-md border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-primary">
+                            {rev.skill}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              className={`w-3.5 h-3.5 ${
+                                star <= rev.rating
+                                  ? 'fill-amber-400 text-amber-500'
+                                  : 'text-line'
+                              }`}
+                            />
+                          ))}
+                          <span className="ml-1 text-[11px] font-bold text-ink-secondary">
+                            {rev.rating}.0
+                          </span>
+                        </div>
+                      </div>
+                      {rev.comment && (
+                        <p className="text-xs text-ink-secondary leading-relaxed">
+                          &ldquo;{rev.comment}&rdquo;
+                        </p>
+                      )}
+                      <p className="text-[10px] text-ink-muted">
+                        {new Date(rev.createdAt).toLocaleDateString('id-ID', {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        })}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-line bg-canvas p-5 text-center">
+                  <p className="text-xs text-ink-muted">
+                    Belum ada ulasan dari mentee. Jadilah yang pertama menyelesaikan sesi belajar dan memberikan rating untuk mentor ini!
+                  </p>
+                </div>
               )}
             </div>
 
