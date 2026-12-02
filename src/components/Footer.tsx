@@ -45,9 +45,6 @@ export default function Footer({ workspace = false }: { workspace?: boolean }) {
             {home === '/dashboard' && (
               <Link href="/mentor/apply" className={linkStyle}>Pengajuan mentor</Link>
             )}
-            {home === '/matching' && (
-              <Link href="/dashboard" className={linkStyle}>Dasbor mentor</Link>
-            )}
             <Link href="/faq" className={linkStyle}>FAQ</Link>
             <Link href="/bantuan" className={linkStyle}>Pusat bantuan</Link>
           </nav>

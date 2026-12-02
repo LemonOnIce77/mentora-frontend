@@ -353,7 +353,7 @@ export default function MatchingPage() {
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-8 pb-6 sm:px-6 md:flex-row md:items-end md:justify-between md:pt-10 md:pb-7 lg:px-8">
           <div>
             <p className="mb-2 text-xs font-bold tracking-[0.14em] text-primary uppercase">
-              Dasbor Mentor Mentora
+              Ruang Mentor Mentora
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
               Cari Partner Belajar

@@ -36,7 +36,6 @@ const menteeNavLinks = [
 
 const mentorNavLinks = [
   { label: "Cari Partner", href: "/matching" },
-  { label: "Dashboard", href: "/dashboard" },
   { label: "Keahlian", href: "/skills" },
   { label: "Pesan & Diskusi", href: "/chat" },
 ];
@@ -159,6 +158,14 @@ export default function Navbar() {
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
+    if (isVerifiedMentor && href === "/matching") {
+      return (
+        pathname === "/matching" ||
+        pathname.startsWith("/matching/") ||
+        pathname === "/dashboard" ||
+        pathname.startsWith("/dashboard/")
+      );
+    }
     return pathname === href || pathname.startsWith(href + "/");
   };
 
@@ -312,7 +319,7 @@ export default function Navbar() {
                         >
                           <UserRound className="w-4 h-4" /> Profil Saya
                         </Link>
-                        {isVerifiedMentor && (
+                        {isVerifiedMentor ? (
                           <Link
                             href="/matching"
                             onClick={closeMenus}
@@ -320,14 +327,15 @@ export default function Navbar() {
                           >
                             <Users className="w-4 h-4" /> Cari Partner
                           </Link>
+                        ) : (
+                          <Link
+                            href="/dashboard"
+                            onClick={closeMenus}
+                            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
+                          >
+                            <LayoutDashboard className="w-4 h-4" /> Dashboard
+                          </Link>
                         )}
-                        <Link
-                          href="/dashboard"
-                          onClick={closeMenus}
-                          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-secondary hover:bg-primary-tint hover:text-primary"
-                        >
-                          <LayoutDashboard className="w-4 h-4" /> Dashboard
-                        </Link>
                         <Link
                           href="/skills"
                           onClick={closeMenus}
@@ -438,7 +446,7 @@ export default function Navbar() {
                       >
                         <UserRound className="w-5 h-5" /> Profil Saya
                       </Link>
-                      {isVerifiedMentor && (
+                      {isVerifiedMentor ? (
                         <Link
                           href="/matching"
                           onClick={closeMenus}
@@ -446,14 +454,15 @@ export default function Navbar() {
                         >
                           <Users className="w-5 h-5" /> Cari Partner
                         </Link>
+                      ) : (
+                        <Link
+                          href="/dashboard"
+                          onClick={closeMenus}
+                          className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-primary hover:bg-primary-tint"
+                        >
+                          <LayoutDashboard className="w-5 h-5" /> Dashboard
+                        </Link>
                       )}
-                      <Link
-                        href="/dashboard"
-                        onClick={closeMenus}
-                        className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-primary hover:bg-primary-tint"
-                      >
-                        <LayoutDashboard className="w-5 h-5" /> Dashboard
-                      </Link>
                       <Link
                         href="/chat"
                         onClick={closeMenus}

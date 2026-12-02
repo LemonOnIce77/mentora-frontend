@@ -524,6 +524,13 @@ export default function DashboardPage() {
         router.replace("/admin");
         return;
       }
+      const isVerifiedMentor =
+        String(authUser.role || "").toLowerCase() === "mentor" ||
+        authUser.statusMentor === "APPROVED";
+      if (isVerifiedMentor && !searchParams.get("tab")) {
+        router.replace("/matching");
+        return;
+      }
       const profileData = profileRes.ok ? await profileRes.json() : {};
       const skillsData = skillsRes.ok ? await skillsRes.json() : {};
       const profile = profileData.profile ?? authUser;
@@ -1064,7 +1071,10 @@ export default function DashboardPage() {
         <header className="border-b border-line/60 bg-gradient-to-b from-primary-soft/50 to-canvas">
           <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-6 sm:px-6 md:pt-10 md:pb-7 lg:px-8">
             <p className="mb-2 text-xs font-bold tracking-[0.14em] text-primary uppercase">
-              Dasbor Mentora
+              {user.role.toLowerCase() === "mentor" ||
+              user.statusMentor === "APPROVED"
+                ? "Ruang Mentor Mentora"
+                : "Dasbor Mentora"}
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
               {PAGE_INTRO_COPY[activeTab]?.title || "Dasbor Pembelajaran"}

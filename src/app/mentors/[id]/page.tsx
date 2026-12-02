@@ -55,6 +55,7 @@ export default function MentorDetailPage() {
     email: string;
     namaLengkap?: string;
     role?: string;
+    statusMentor?: string;
   } | null>(null);
   const [mentor, setMentor] = useState<MentorDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -159,6 +160,10 @@ export default function MentorDetailPage() {
   }
 
   const isAdmin = String(currentUser?.role || '').toUpperCase() === 'ADMIN';
+  const isVerifiedMentor =
+    !isAdmin &&
+    (String(currentUser?.role || '').toLowerCase() === 'mentor' ||
+      currentUser?.statusMentor === 'APPROVED');
 
   if (notFound || !mentor) {
     return (
@@ -202,11 +207,11 @@ export default function MentorDetailPage() {
           ) : (
             <>
               <Link
-                href="/dashboard"
+                href={isVerifiedMentor ? '/matching' : '/dashboard'}
                 className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-ink shadow-2xs transition hover:border-primary hover:text-primary active:scale-[0.98]"
               >
                 <ArrowLeft className="w-4 h-4 text-primary" />
-                <span>Kembali ke Dashboard</span>
+                <span>{isVerifiedMentor ? 'Kembali ke Cari Partner' : 'Kembali ke Dashboard'}</span>
               </Link>
               <Link
                 href="/mentors"
