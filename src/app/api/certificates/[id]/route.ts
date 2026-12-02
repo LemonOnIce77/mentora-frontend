@@ -36,24 +36,33 @@ export async function GET(
       }
     }
 
-    const [userRow, reviews, completedCount] = await Promise.all([
+    const [userRow, reviews, completedSessions] = await Promise.all([
       prisma.users.findUnique({
         where: { id: cert.user_id },
         select: { prodi: true, universitas: true, total_poin: true },
       }),
       prisma.mentor_reviews.findMany({
         where: { mentor_id: cert.user_id },
-        select: { rating: true },
+        select: { skill: true, rating: true },
       }),
-      prisma.mentoring_sessions.count({
+      prisma.mentoring_sessions.findMany({
         where: { mentor_id: cert.user_id, status: "COMPLETED" },
+        select: { skill: true },
       }),
     ]);
 
-    const reviewCount = reviews.length;
+    const skillLower = String(cert.skill_focus || "").trim().toLowerCase();
+    const skillSessionsCount = completedSessions.filter(
+      (s) => String(s.skill || "").trim().toLowerCase() === skillLower,
+    ).length;
+    const skillReviews = reviews.filter(
+      (r) => String(r.skill || "").trim().toLowerCase() === skillLower,
+    );
+    const activeReviews = skillReviews.length > 0 ? skillReviews : reviews;
+    const reviewCount = activeReviews.length;
     const averageRating =
       reviewCount > 0
-        ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1))
+        ? Number((activeReviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1))
         : 0;
 
     return NextResponse.json(
@@ -70,7 +79,7 @@ export async function GET(
           certificateTitle: cert.certificate_title,
           skillFocus: cert.skill_focus,
           pointsRedeemed: cert.points_redeemed,
-          totalSessionsCompleted: Math.max(cert.total_sessions_completed, completedCount),
+          totalSessionsCompleted: Math.max(cert.total_sessions_completed, skillSessionsCount),
           averageRating,
           reviewCount,
           status: cert.status,

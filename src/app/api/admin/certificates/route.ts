@@ -73,8 +73,48 @@ export async function GET(req: NextRequest) {
       where: isAdmin ? undefined : { user_id: BigInt(user.id) },
       orderBy: { requested_at: "desc" },
     });
+
+    let skillProgress: Record<string, { completedSessions: number; averageRating: number; reviewCount: number }> = {};
+    if (!isAdmin) {
+      const [completedSessions, revRows] = await Promise.all([
+        prisma.mentoring_sessions.findMany({
+          where: { mentor_id: BigInt(user.id), status: "COMPLETED" },
+          select: { skill: true },
+        }),
+        prisma.mentor_reviews.findMany({
+          where: { mentor_id: BigInt(user.id) },
+          select: { skill: true, rating: true },
+        }),
+      ]);
+
+      const agg = new Map<string, { sessions: number; ratingSum: number; ratingCount: number }>();
+      for (const s of completedSessions) {
+        const key = String(s.skill || "").trim().toLowerCase();
+        if (!key) continue;
+        const cur = agg.get(key) || { sessions: 0, ratingSum: 0, ratingCount: 0 };
+        cur.sessions += 1;
+        agg.set(key, cur);
+      }
+      for (const r of revRows) {
+        const key = String(r.skill || "").trim().toLowerCase();
+        if (!key) continue;
+        const cur = agg.get(key) || { sessions: 0, ratingSum: 0, ratingCount: 0 };
+        cur.ratingSum += r.rating;
+        cur.ratingCount += 1;
+        agg.set(key, cur);
+      }
+      for (const [k, v] of agg.entries()) {
+        skillProgress[k] = {
+          completedSessions: v.sessions,
+          reviewCount: v.ratingCount,
+          averageRating:
+            v.ratingCount > 0 ? Number((v.ratingSum / v.ratingCount).toFixed(1)) : 0,
+        };
+      }
+    }
+
     return NextResponse.json(
-      { certificates: rows.map(mapDbCert) },
+      { certificates: rows.map(mapDbCert), skillProgress },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (dbErr) {
@@ -120,41 +160,54 @@ export async function POST(req: NextRequest) {
     const certId = `CERT-REQ-${Date.now().toString().slice(-6)}`;
 
     try {
-      const [userRow, completedCount, existingPending] = await Promise.all([
+      const [userRow, completedSessions, existingCerts] = await Promise.all([
         prisma.users.findUnique({
           where: { id: BigInt(user.id) },
           select: { total_poin: true, universitas: true, nama_lengkap: true },
         }),
-        prisma.mentoring_sessions.count({
+        prisma.mentoring_sessions.findMany({
           where: { mentor_id: BigInt(user.id), status: "COMPLETED" },
+          select: { skill: true },
         }),
-        prisma.certificate_requests.findFirst({
+        prisma.certificate_requests.findMany({
           where: {
             user_id: BigInt(user.id),
-            skill_focus: skillFocus,
-            status: "PENDING",
+            status: { in: ["PENDING", "APPROVED"] },
           },
+          select: { skill_focus: true, status: true },
         }),
       ]);
 
-      if (existingPending) {
+      const skillLower = skillFocus.toLowerCase();
+      const duplicate = existingCerts.find(
+        (c) => String(c.skill_focus || "").trim().toLowerCase() === skillLower,
+      );
+      if (duplicate) {
         return NextResponse.json(
-          { message: `Pengajuan sertifikat untuk keahlian "${skillFocus}" sedang ditinjau Admin.` },
+          {
+            message:
+              duplicate.status === "APPROVED"
+                ? `Sertifikat keahlian untuk bidang "${skillFocus}" sudah diterbitkan di portofoliomu.`
+                : `Pengajuan sertifikat untuk bidang "${skillFocus}" sedang ditinjau Admin.`,
+          },
           { status: 409 },
         );
       }
 
-      const currentPoints = userRow?.total_poin ?? Number(user.totalPoin || 0);
-      if (completedCount < 1 && currentPoints < 5) {
+      const completedForSkill = completedSessions.filter(
+        (s) => String(s.skill || "").trim().toLowerCase() === skillLower,
+      ).length;
+
+      if (completedForSkill < 1) {
         return NextResponse.json(
           {
-            message:
-              "Selesaikan minimal 1 sesi mentoring (+5 EduPoints) terlebih dahulu untuk mengajukan Sertifikat Keahlian.",
+            message: `Selesaikan minimal 1 sesi mentoring di bidang "${skillFocus}" terlebih dahulu untuk membuka klaim sertifikat keahlian ini.`,
           },
           { status: 400 },
         );
       }
 
+      const currentPoints = userRow?.total_poin ?? Number(user.totalPoin || 0);
       const pointsRedeemed = Math.min(Math.max(Number(body.pointsRedeemed || 5), 5), Math.max(currentPoints, 5));
 
       const created = await prisma.certificate_requests.create({
@@ -168,7 +221,7 @@ export async function POST(req: NextRequest) {
           certificate_title: certificateTitle,
           skill_focus: skillFocus,
           points_redeemed: pointsRedeemed,
-          total_sessions_completed: completedCount,
+          total_sessions_completed: completedForSkill,
           status: "PENDING",
         },
       });

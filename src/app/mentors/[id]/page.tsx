@@ -37,6 +37,15 @@ interface MentorReviewItem {
   createdAt: string;
 }
 
+interface MentorCertificateSummary {
+  id: string;
+  skillFocus: string;
+  certificateTitle: string;
+  certificateNumber: string;
+  totalSessionsCompleted: number;
+  reviewedAt: string | null;
+}
+
 interface MentorDetail {
   id: number;
   namaLengkap: string;
@@ -56,6 +65,7 @@ interface MentorDetail {
   averageRating?: number;
   reviewCount?: number;
   reviews?: MentorReviewItem[];
+  certificates?: MentorCertificateSummary[];
   modeSesi?: string;
   statusMentor: string;
   skills: MentorSkill[];
@@ -403,6 +413,68 @@ export default function MentorDetailPage() {
                 <p className="text-xs text-ink-muted italic">
                   Belum ada rincian keahlian yang ditambahkan.
                 </p>
+              )}
+            </div>
+
+            {/* Portofolio Sertifikat Keahlian Terverifikasi */}
+            <div className="py-6 border-b border-line space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider flex items-center gap-2">
+                  <Award className="w-4 h-4 text-primary" />
+                  <span>Portofolio Sertifikat Keahlian</span>
+                </h2>
+                {mentor.certificates && mentor.certificates.length > 0 && (
+                  <span className="rounded-full border border-primary/25 bg-primary-soft px-3 py-1 text-[11px] font-bold text-primary">
+                    {mentor.certificates.length} Sertifikat Terverifikasi
+                  </span>
+                )}
+              </div>
+
+              {mentor.certificates && mentor.certificates.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {mentor.certificates.map((cert) => (
+                    <div
+                      key={cert.id}
+                      className="rounded-2xl border border-primary/25 bg-primary-tint/35 p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-extrabold text-ink">
+                            {cert.skillFocus}
+                          </p>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-tint border border-success-soft px-2 py-0.5 text-[10px] font-bold text-success">
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>Resmi</span>
+                          </span>
+                        </div>
+                        <p className="font-mono text-[11px] font-bold text-primary">
+                          {cert.certificateNumber}
+                        </p>
+                        <p className="text-[11px] text-ink-muted">
+                          {cert.totalSessionsCompleted} sesi mentoring selesai
+                          {cert.reviewedAt
+                            ? ` · Terbit ${new Date(cert.reviewedAt).toLocaleDateString('id-ID', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })}`
+                            : ''}
+                        </p>
+                      </div>
+                      <Link
+                        href={`/certificates/${encodeURIComponent(cert.certificateNumber || cert.id)}`}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-surface px-3 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-white"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Lihat &amp; Verifikasi Sertifikat</span>
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-line bg-canvas p-4 text-xs text-ink-muted">
+                  Mentor ini belum menerbitkan sertifikat keahlian di portofolio publiknya.
+                </div>
               )}
             </div>
 

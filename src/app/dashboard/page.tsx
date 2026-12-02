@@ -468,11 +468,13 @@ export default function DashboardPage() {
   const [showDestinationModal, setShowDestinationModal] = useState(false);
   const [showProfileLocationModal, setShowProfileLocationModal] = useState(false);
   const [nearbyStatusMsg, setNearbyStatusMsg] = useState("");
-  const [certSubmitting, setCertSubmitting] = useState(false);
+  const [certSubmittingSkill, setCertSubmittingSkill] = useState<string | null>(null);
   const [certSuccessMsg, setCertSuccessMsg] = useState("");
   const [certErrorMsg, setCertErrorMsg] = useState("");
-  const [certSkillFocus, setCertSkillFocus] = useState("");
   const [myCertificates, setMyCertificates] = useState<MentorCertificateItem[]>([]);
+  const [skillCertProgress, setSkillCertProgress] = useState<
+    Record<string, { completedSessions: number; averageRating: number; reviewCount: number }>
+  >({});
   const [ratingTargetSession, setRatingTargetSession] = useState<BookedSession | null>(null);
 
   // Admin applications state
@@ -728,6 +730,9 @@ export default function DashboardPage() {
           if (Array.isArray(cData?.certificates)) {
             setMyCertificates(cData.certificates);
           }
+          if (cData?.skillProgress && typeof cData.skillProgress === "object") {
+            setSkillCertProgress(cData.skillProgress);
+          }
         }
         if (!res.ok || !active) return;
         const data = await res.json();
@@ -941,31 +946,32 @@ export default function DashboardPage() {
     );
   };
 
-  const handleRequestCertificate = async () => {
-    if (!user || certSubmitting) return;
-    setCertSubmitting(true);
+  const handleRequestCertificate = async (skillName: string) => {
+    if (!user || certSubmittingSkill) return;
+    const cleanSkill = skillName.trim();
+    if (!cleanSkill) return;
+    setCertSubmittingSkill(cleanSkill);
     setCertSuccessMsg("");
     setCertErrorMsg("");
     try {
-      const topSkill =
-        certSkillFocus ||
-        taughtSkills[0]?.skill?.namaSkill ||
-        (taughtSkills[0] as any)?.namaSkill ||
-        "Peer Mentoring";
-      const completedMentorSessions = bookedSessions.filter(
-        (s) =>
-          String(s.status).toUpperCase() === "COMPLETED" &&
-          (String(s.mentorId) === String(user.id) ||
-            (user.email && s.mentorEmail?.toLowerCase() === user.email.toLowerCase())),
-      ).length;
+      const completedForSkill =
+        skillCertProgress[cleanSkill.toLowerCase()]?.completedSessions ??
+        bookedSessions.filter(
+          (s) =>
+            String(s.status).toUpperCase() === "COMPLETED" &&
+            String(s.skill || "").trim().toLowerCase() === cleanSkill.toLowerCase() &&
+            (String(s.mentorId) === String(user.id) ||
+              (user.email && s.mentorEmail?.toLowerCase() === user.email.toLowerCase())),
+        ).length;
+
       const res = await fetch("/api/admin/certificates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          certificateTitle: `Sertifikat Keahlian Mentoring — ${topSkill}`,
-          skillFocus: topSkill,
+          certificateTitle: `Sertifikat Keahlian Mentoring — ${cleanSkill}`,
+          skillFocus: cleanSkill,
           pointsRedeemed: 5,
-          totalSessionsCompleted: completedMentorSessions,
+          totalSessionsCompleted: completedForSkill,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -977,7 +983,7 @@ export default function DashboardPage() {
           ]);
         }
         setCertSuccessMsg(
-          `Pengajuan Sertifikat Keahlian "${topSkill}" berhasil dikirim ke Admin Mentora untuk diverifikasi dan diterbitkan!`,
+          `Pengajuan Sertifikat Keahlian bidang "${cleanSkill}" berhasil dikirim ke Admin Mentora!`,
         );
       } else {
         setCertErrorMsg(data.message || "Gagal mengirim pengajuan sertifikat.");
@@ -985,7 +991,7 @@ export default function DashboardPage() {
     } catch {
       setCertErrorMsg("Gagal mengirim pengajuan sertifikat. Periksa koneksi internetmu.");
     } finally {
-      setCertSubmitting(false);
+      setCertSubmittingSkill(null);
     }
   };
 
@@ -2382,16 +2388,8 @@ export default function DashboardPage() {
                           </div>
                         )}
 
-                        {/* Panel Sertifikat Keahlian Mentor */}
+                        {/* Panel Portofolio Sertifikat Keahlian per Bidang */}
                         {(() => {
-                          const completedMentorSessions = bookedSessions.filter(
-                            (s) =>
-                              String(s.status).toUpperCase() === "COMPLETED" &&
-                              (String(s.mentorId) === String(user.id) ||
-                                (user.email &&
-                                  s.mentorEmail?.toLowerCase() ===
-                                    user.email.toLowerCase())),
-                          ).length;
                           const taughtNames = Array.from(
                             new Set(
                               taughtSkills
@@ -2405,123 +2403,198 @@ export default function DashboardPage() {
                                 .filter(Boolean),
                             ),
                           );
-                          const eligibleForCert =
-                            completedMentorSessions >= 1 || user.totalPoin >= 5;
+                          const certSkillNames = myCertificates
+                            .map((c) => c.skillFocus)
+                            .filter(Boolean);
+                          const allSkillTracks = Array.from(
+                            new Set([...taughtNames, ...certSkillNames]),
+                          );
+                          const earnedCount = allSkillTracks.filter((sk) =>
+                            myCertificates.some(
+                              (c) =>
+                                c.status === "APPROVED" &&
+                                c.skillFocus.trim().toLowerCase() === sk.toLowerCase(),
+                            ),
+                          ).length;
 
                           return (
                             <div className="space-y-4 border-t border-line pt-4">
-                              <div className="rounded-2xl border border-primary/20 bg-primary-tint/40 p-4 space-y-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div>
-                                    <h4 className="text-sm font-extrabold text-ink flex items-center gap-1.5">
-                                      <Award className="size-4 text-primary" />
-                                      <span>Sertifikat Keahlian Mentor</span>
-                                    </h4>
-                                    <p className="text-xs text-ink-secondary mt-0.5">
-                                      Selesaikan minimal <strong>1 sesi mentoring (+5 EduPoints)</strong> untuk mengajukan E-Certificate keahlian resmi dari Admin Mentora.
-                                    </p>
-                                  </div>
-                                  <div className="flex items-center gap-2 text-xs font-bold">
-                                    <span className="rounded-full border border-line bg-surface px-3 py-1 text-ink-secondary">
-                                      {completedMentorSessions} sesi selesai
-                                    </span>
-                                    <span className="rounded-full border border-primary/25 bg-primary-soft px-3 py-1 text-primary">
-                                      {user.totalPoin} EduPoints
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <div className="flex flex-col sm:flex-row gap-2.5">
-                                  {taughtNames.length > 0 && (
-                                    <select
-                                      aria-label="Pilih keahlian untuk sertifikat"
-                                      value={certSkillFocus || taughtNames[0]}
-                                      onChange={(e) => setCertSkillFocus(e.target.value)}
-                                      className="flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink outline-none focus:border-primary"
-                                    >
-                                      {taughtNames.map((sk) => (
-                                        <option key={sk} value={sk}>
-                                          Bidang Keahlian: {sk}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={handleRequestCertificate}
-                                    disabled={certSubmitting || !eligibleForCert}
-                                    className="action-primary inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition disabled:opacity-50"
-                                  >
-                                    <Award className="size-4" />
-                                    <span>
-                                      {certSubmitting
-                                        ? "Mengirim pengajuan..."
-                                        : "Ajukan E-Certificate Keahlian"}
-                                    </span>
-                                  </button>
-                                </div>
-
-                                {!eligibleForCert && (
-                                  <p className="text-[11px] font-medium text-warning-accent">
-                                    Belum memenuhi syarat: selesaikan minimal 1 sesi bersama mentee (klik &ldquo;Sesi Selesai&rdquo; di ruang chat atau tab Sesi belajar) untuk memperoleh +5 EduPoints.
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                  <h4 className="text-sm font-extrabold text-ink flex items-center gap-1.5">
+                                    <Award className="size-4 text-primary" />
+                                    <span>Portofolio Sertifikat Keahlian per Bidang</span>
+                                  </h4>
+                                  <p className="text-xs text-ink-secondary mt-0.5 max-w-xl leading-relaxed">
+                                    Kumpulkan E-Certificate resmi untuk setiap bidang keahlian yang kamu ajarkan guna memperkuat portofoliomu. Setiap sertifikat bidang terbuka setelah kamu menyelesaikan minimal <strong>1 sesi mentoring di bidang tersebut</strong>.
                                   </p>
-                                )}
-
-                                {certSuccessMsg && (
-                                  <div className="rounded-xl border border-success/25 bg-success-tint p-3 text-xs font-semibold text-success">
-                                    ✓ {certSuccessMsg}
-                                  </div>
-                                )}
-                                {certErrorMsg && (
-                                  <div className="rounded-xl border border-danger-soft bg-danger-tint p-3 text-xs font-semibold text-danger">
-                                    {certErrorMsg}
-                                  </div>
-                                )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                                  <span className="rounded-full border border-primary/25 bg-primary-soft px-3 py-1 text-primary">
+                                    {earnedCount} / {allSkillTracks.length} Bidang Tersertifikasi
+                                  </span>
+                                  <span className="rounded-full border border-line bg-canvas px-3 py-1 text-ink-secondary">
+                                    {user.totalPoin} EduPoints
+                                  </span>
+                                </div>
                               </div>
 
-                              {myCertificates.length > 0 && (
-                                <div className="space-y-2.5">
-                                  <p className="text-xs font-bold text-ink-secondary">
-                                    Daftar Sertifikat Keahlian Saya ({myCertificates.length})
-                                  </p>
-                                  <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-canvas">
-                                    {myCertificates.map((cert) => (
+                              {certSuccessMsg && (
+                                <div className="rounded-xl border border-success/25 bg-success-tint p-3 text-xs font-semibold text-success">
+                                  ✓ {certSuccessMsg}
+                                </div>
+                              )}
+                              {certErrorMsg && (
+                                <div className="rounded-xl border border-danger-soft bg-danger-tint p-3 text-xs font-semibold text-danger">
+                                  {certErrorMsg}
+                                </div>
+                              )}
+
+                              {allSkillTracks.length > 0 ? (
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  {allSkillTracks.map((skillName) => {
+                                    const key = skillName.toLowerCase();
+                                    const prog = skillCertProgress[key];
+                                    const fallbackSessions = bookedSessions.filter(
+                                      (s) =>
+                                        String(s.status).toUpperCase() === "COMPLETED" &&
+                                        String(s.skill || "").trim().toLowerCase() === key &&
+                                        (String(s.mentorId) === String(user.id) ||
+                                          (user.email &&
+                                            s.mentorEmail?.toLowerCase() ===
+                                              user.email.toLowerCase())),
+                                    ).length;
+                                    const completedForSkill = Math.max(
+                                      prog?.completedSessions ?? 0,
+                                      fallbackSessions,
+                                    );
+                                    const certsForSkill = myCertificates.filter(
+                                      (c) =>
+                                        c.skillFocus.trim().toLowerCase() === key,
+                                    );
+                                    const approvedCert = certsForSkill.find(
+                                      (c) => c.status === "APPROVED",
+                                    );
+                                    const pendingCert = certsForSkill.find(
+                                      (c) => c.status === "PENDING",
+                                    );
+                                    const rejectedCert =
+                                      !approvedCert && !pendingCert
+                                        ? certsForSkill.find((c) => c.status === "REJECTED")
+                                        : undefined;
+                                    const pct = Math.min(100, completedForSkill * 100);
+                                    const isBusy = certSubmittingSkill === skillName;
+
+                                    return (
                                       <div
-                                        key={cert.id}
-                                        className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                                        key={skillName}
+                                        className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 transition ${
+                                          approvedCert
+                                            ? "border-success-soft bg-success-tint/30"
+                                            : "border-line bg-canvas"
+                                        }`}
                                       >
-                                        <div className="min-w-0">
-                                          <div className="flex flex-wrap items-center gap-2">
-                                            <p className="text-xs font-extrabold text-ink sm:text-sm">
-                                              {cert.skillFocus}
+                                        <div className="space-y-2">
+                                          <div className="flex items-start justify-between gap-2">
+                                            <p className="text-sm font-extrabold text-ink">
+                                              {skillName}
                                             </p>
-                                            {cert.status === "APPROVED" ? (
-                                              <Badge variant="success-light">Diterbitkan</Badge>
-                                            ) : cert.status === "REJECTED" ? (
-                                              <Badge variant="destructive-light">Ditolak</Badge>
-                                            ) : (
+                                            {approvedCert ? (
+                                              <Badge variant="success-light">Tersertifikasi</Badge>
+                                            ) : pendingCert ? (
                                               <Badge variant="warning-light">Menunggu Admin</Badge>
+                                            ) : completedForSkill >= 1 ? (
+                                              <Badge variant="outline">Siap Diklaim</Badge>
+                                            ) : (
+                                              <Badge variant="outline">Belum Terbuka</Badge>
                                             )}
                                           </div>
-                                          <p className="mt-0.5 text-[11px] text-ink-muted">
-                                            {cert.certificateNumber
-                                              ? `No. Sertifikat: ${cert.certificateNumber}`
-                                              : cert.certificateTitle}
-                                            {cert.adminNote ? ` · ${cert.adminNote}` : ""}
-                                          </p>
+
+                                          <div className="space-y-1">
+                                            <div className="flex items-center justify-between text-[11px] font-semibold text-ink-secondary">
+                                              <span>
+                                                Sesi bidang ini:{" "}
+                                                <strong className="text-ink tabular-nums">
+                                                  {completedForSkill} / 1 selesai
+                                                </strong>
+                                              </span>
+                                              {prog && prog.reviewCount > 0 && (
+                                                <span className="inline-flex items-center gap-0.5 font-bold text-amber-700">
+                                                  <Star className="size-3 fill-amber-400 text-amber-500" />
+                                                  {prog.averageRating.toFixed(1)}
+                                                </span>
+                                              )}
+                                            </div>
+                                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-line/70">
+                                              <div
+                                                className={`h-full rounded-full transition-all ${
+                                                  approvedCert || completedForSkill >= 1
+                                                    ? "bg-primary"
+                                                    : "bg-ink-muted/40"
+                                                }`}
+                                                style={{ width: `${pct}%` }}
+                                              />
+                                            </div>
+                                          </div>
+
+                                          {approvedCert?.certificateNumber && (
+                                            <p className="font-mono text-[11px] font-bold text-primary">
+                                              No: {approvedCert.certificateNumber}
+                                            </p>
+                                          )}
+                                          {rejectedCert?.adminNote && (
+                                            <p className="text-[11px] text-danger">
+                                              Catatan sebelumnya: {rejectedCert.adminNote}
+                                            </p>
+                                          )}
                                         </div>
-                                        {cert.status === "APPROVED" && (
-                                          <Link
-                                            href={`/certificates/${encodeURIComponent(cert.certificateNumber || cert.id)}`}
-                                            className="action-primary inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shadow-2xs"
-                                          >
-                                            <FileText className="size-3.5" />
-                                            <span>Lihat &amp; Unduh PDF</span>
-                                          </Link>
-                                        )}
+
+                                        <div>
+                                          {approvedCert ? (
+                                            <Link
+                                              href={`/certificates/${encodeURIComponent(approvedCert.certificateNumber || approvedCert.id)}`}
+                                              className="action-primary inline-flex w-full min-h-9 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold shadow-2xs"
+                                            >
+                                              <FileText className="size-3.5" />
+                                              <span>Lihat &amp; Unduh PDF</span>
+                                            </Link>
+                                          ) : pendingCert ? (
+                                            <p className="rounded-xl border border-warning-soft bg-warning-tint px-3 py-2 text-center text-[11px] font-semibold text-warning-accent">
+                                              Menunggu penerbitan oleh Admin Mentora
+                                            </p>
+                                          ) : completedForSkill >= 1 ? (
+                                            <button
+                                              type="button"
+                                              disabled={Boolean(certSubmittingSkill)}
+                                              onClick={() =>
+                                                void handleRequestCertificate(skillName)
+                                              }
+                                              className="action-primary inline-flex w-full min-h-9 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold shadow-2xs disabled:opacity-60"
+                                            >
+                                              {isBusy ? (
+                                                <Loader2 className="size-3.5 animate-spin" />
+                                              ) : (
+                                                <Award className="size-3.5" />
+                                              )}
+                                              <span>
+                                                {isBusy
+                                                  ? "Mengajukan..."
+                                                  : `Ajukan Sertifikat ${skillName}`}
+                                              </span>
+                                            </button>
+                                          ) : (
+                                            <p className="text-[11px] text-ink-muted leading-relaxed">
+                                              Selesaikan minimal 1 sesi mengajar <strong>{skillName}</strong> untuk membuka klaim sertifikat bidang ini.
+                                            </p>
+                                          )}
+                                        </div>
                                       </div>
-                                    ))}
-                                  </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <div className="rounded-2xl border border-line bg-canvas p-4 text-xs text-ink-muted">
+                                  Tambahkan bidang keahlian yang kamu kuasai di halaman Keahlian untuk mulai mengumpulkan sertifikat portofolio.
                                 </div>
                               )}
                             </div>
@@ -2533,13 +2606,13 @@ export default function DashboardPage() {
                             href={`/mentors/${user.id}`}
                             className="action-primary inline-flex min-h-10 items-center rounded-full px-5 text-xs font-bold transition-colors sm:text-sm"
                           >
-                            Lihat profil publik
+                            Lihat profil publik &amp; portofolio
                           </Link>
                           <Link
-                            href={dashboardUrl("skills")}
+                            href="/skills"
                             className="action-secondary inline-flex min-h-10 items-center rounded-full px-5 text-xs font-semibold transition-colors sm:text-sm"
                           >
-                            Kelola keahlian
+                            + Tambah bidang keahlian
                           </Link>
                         </div>
                       </FramePanel>

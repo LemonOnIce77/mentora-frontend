@@ -68,15 +68,27 @@ export async function GET(
           createdAt: string;
         }> = [];
         let completedSessionsCount = 0;
+        let certificates: Array<{
+          id: string;
+          skillFocus: string;
+          certificateTitle: string;
+          certificateNumber: string;
+          totalSessionsCompleted: number;
+          reviewedAt: string | null;
+        }> = [];
 
         try {
-          const [revRows, completedCount] = await Promise.all([
+          const [revRows, completedCount, certRows] = await Promise.all([
             prisma.mentor_reviews.findMany({
               where: { mentor_id: user.id },
               orderBy: { created_at: 'desc' },
             }),
             prisma.mentoring_sessions.count({
               where: { mentor_id: user.id, status: 'COMPLETED' },
+            }),
+            prisma.certificate_requests.findMany({
+              where: { user_id: user.id, status: 'APPROVED' },
+              orderBy: { reviewed_at: 'desc' },
             }),
           ]);
           reviews = revRows.map((r) => ({
@@ -89,6 +101,14 @@ export async function GET(
             createdAt: r.created_at.toISOString(),
           }));
           completedSessionsCount = completedCount;
+          certificates = certRows.map((c) => ({
+            id: c.id,
+            skillFocus: c.skill_focus,
+            certificateTitle: c.certificate_title,
+            certificateNumber: c.certificate_number || c.id,
+            totalSessionsCompleted: c.total_sessions_completed,
+            reviewedAt: c.reviewed_at ? c.reviewed_at.toISOString() : c.requested_at.toISOString(),
+          }));
         } catch {
           // ignore secondary stats error
         }
@@ -121,6 +141,7 @@ export async function GET(
           averageRating,
           reviewCount,
           reviews,
+          certificates,
           skills,
         };
 
