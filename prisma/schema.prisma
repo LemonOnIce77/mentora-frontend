@@ -336,6 +336,7 @@ model skill_requests {
   id                BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
   nama_skill        String    @db.VarChar(255)
   kategori          String    @default("General") @db.VarChar(120)
+  target_type       String    @default("learn") @db.VarChar(16)
   alasan            String?   @db.Text
   requested_by_id   BigInt    @db.UnsignedBigInt
   requested_by_name String    @db.VarChar(255)

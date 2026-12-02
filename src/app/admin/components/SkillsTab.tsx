@@ -15,6 +15,7 @@ export interface SkillRequestItem {
   id: number;
   namaSkill: string;
   kategori: string;
+  targetType?: "learn" | "teach";
   alasan: string;
   requestedByName: string;
   status: string;
@@ -244,7 +245,7 @@ export default function SkillsTab({
                   Usulan skill dari pengguna ({pendingRequests.length})
                 </h2>
                 <p className="text-xs text-ink-secondary">
-                  Setujui agar masuk katalog resmi Mentora, atau tolak jika tidak relevan.
+                  Setujui agar masuk katalog resmi sekaligus otomatis terpasang ke profil pengusul, atau tolak jika tidak relevan.
                 </p>
               </div>
             </div>
@@ -259,6 +260,9 @@ export default function SkillsTab({
                       <span className="text-sm font-bold text-ink">{req.namaSkill}</span>
                       <span className="rounded-md border border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-ink-secondary">
                         {req.kategori}
+                      </span>
+                      <span className="rounded-md border border-primary/25 bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary">
+                        {req.targetType === "teach" ? "Sudah dimiliki" : "Ingin dipelajari"}
                       </span>
                       <span className="text-[11px] text-ink-muted">
                         Diusulkan oleh {req.requestedByName}

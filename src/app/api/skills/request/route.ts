@@ -8,6 +8,7 @@ function mapRequest(row: {
   id: bigint;
   nama_skill: string;
   kategori: string;
+  target_type: string;
   alasan: string | null;
   requested_by_id: bigint;
   requested_by_name: string;
@@ -20,6 +21,7 @@ function mapRequest(row: {
     id: Number(row.id),
     namaSkill: row.nama_skill,
     kategori: row.kategori,
+    targetType: row.target_type === 'teach' ? 'teach' : 'learn',
     alasan: row.alasan || '',
     requestedById: Number(row.requested_by_id),
     requestedByName: row.requested_by_name,
@@ -68,6 +70,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const namaSkill = String(body.namaSkill || '').trim();
     const kategori = String(body.kategori || 'General').trim() || 'General';
+    const targetType = String(body.targetType || 'learn').toLowerCase() === 'teach' ? 'teach' : 'learn';
     const alasan = String(body.alasan || '').trim();
 
     if (!namaSkill || namaSkill.length < 2 || namaSkill.length > 60) {
@@ -85,7 +88,7 @@ export async function POST(req: NextRequest) {
     );
     if (alreadyExists) {
       return NextResponse.json(
-        { message: `Skill "${namaSkill}" sudah tersedia di katalog resmi Mentora.` },
+        { message: `Skill "${namaSkill}" sudah tersedia di katalog resmi Mentora. Silakan langsung pilih dari katalog.` },
         { status: 409 }
       );
     }
@@ -108,6 +111,7 @@ export async function POST(req: NextRequest) {
       data: {
         nama_skill: namaSkill,
         kategori,
+        target_type: targetType,
         alasan: alasan || null,
         requested_by_id: BigInt(user.id),
         requested_by_name: user.namaLengkap || user.namaPanggilan || user.email || 'Mahasiswa',
@@ -118,7 +122,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        message: `Usulan skill "${namaSkill}" terkirim dan menunggu persetujuan Admin.`,
+        message: `Usulan "${namaSkill}" terkirim ke Admin. Jika disetujui, skill ini otomatis terpasang ke profilmu.`,
         request: mapRequest(created),
       },
       { status: 201 }
@@ -154,6 +158,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     let createdSkill: { id: number; namaSkill: string; kategori: string; deskripsi: string; usageCount: number } | null = null;
+    let attachedToRequester = false;
 
     const updated = await prisma.$transaction(async (tx) => {
       if (action === 'APPROVE') {
@@ -168,14 +173,44 @@ export async function PATCH(req: NextRequest) {
             kategori: existing.kategori || 'General',
             deskripsi: existing.alasan || `Keahlian ${existing.nama_skill}`,
           },
-          include: { _count: { select: { user_skills: true } } },
         });
+
+        // Auto-attach skill ke profil pengguna pengusul sesuai target_type (learn/teach)
+        const resolvedType = existing.target_type === 'teach' ? 'teach' : 'learn';
+        const requesterExists = await tx.users.findUnique({
+          where: { id: existing.requested_by_id },
+          select: { id: true },
+        });
+        if (requesterExists) {
+          await tx.user_skills.upsert({
+            where: {
+              user_id_skill_id_type: {
+                user_id: existing.requested_by_id,
+                skill_id: sk.id,
+                type: resolvedType,
+              },
+            },
+            update: {},
+            create: {
+              user_id: existing.requested_by_id,
+              skill_id: sk.id,
+              type: resolvedType,
+              level: resolvedType === 'teach' ? 'menengah' : 'pemula',
+            },
+          });
+          attachedToRequester = true;
+        }
+
+        const usageCount = await tx.user_skills.count({
+          where: { skill_id: sk.id },
+        });
+
         createdSkill = {
           id: Number(sk.id),
           namaSkill: sk.nama_skill,
           kategori: sk.kategori,
           deskripsi: sk.deskripsi || '',
-          usageCount: sk._count.user_skills,
+          usageCount,
         };
       }
 
@@ -186,7 +221,7 @@ export async function PATCH(req: NextRequest) {
           admin_note:
             adminNote ||
             (action === 'APPROVE'
-              ? 'Disetujui dan ditambahkan ke katalog resmi Mentora.'
+              ? 'Disetujui, masuk katalog resmi, dan otomatis terpasang ke profil pengusul.'
               : 'Belum sesuai dengan standar katalog keahlian Mentora.'),
           reviewed_at: new Date(),
         },
@@ -195,6 +230,7 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      attachedToRequester,
       request: mapRequest(updated),
       skill: createdSkill,
     });

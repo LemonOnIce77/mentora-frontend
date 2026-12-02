@@ -63,6 +63,8 @@ export default function OnboardingPage() {
   );
   const [availableSkills, setAvailableSkills] = useState<string[]>(PRESET_SKILLS);
   const [skillSearchQuery, setSkillSearchQuery] = useState("");
+  const [proposingSkill, setProposingSkill] = useState(false);
+  const [proposeMsg, setProposeMsg] = useState("");
 
   // Fetch current user if logged in
 
@@ -233,6 +235,32 @@ export default function OnboardingPage() {
         sk.toLowerCase().includes(skillSearchQuery.trim().toLowerCase()),
       )
     : availableSkills;
+
+  const handleProposeMissingSkill = async (targetType: "learn" | "teach") => {
+    const clean = skillSearchQuery.trim();
+    if (!clean || proposingSkill) return;
+    setProposingSkill(true);
+    setProposeMsg("");
+    try {
+      const res = await fetch("/api/skills/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ namaSkill: clean, kategori: "General", targetType }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setProposeMsg(
+        data.message ||
+          (res.ok
+            ? `Usulan "${clean}" terkirim ke Admin.`
+            : "Gagal mengirim usulan skill."),
+      );
+      if (res.ok) setSkillSearchQuery("");
+    } catch {
+      setProposeMsg("Gagal terhubung ke server saat mengusulkan skill.");
+    } finally {
+      setProposingSkill(false);
+    }
+  };
 
   const handleFinalSubmit = async () => {
     if (leaving || loading) return;
@@ -681,8 +709,23 @@ export default function OnboardingPage() {
                     );
                   })}
                   {filteredCatalogSkills.length === 0 && (
-                    <p className="text-xs text-ink-muted py-2">
-                      Skill &quot;{skillSearchQuery}&quot; belum tersedia di katalog resmi.
+                    <div className="w-full rounded-xl border border-line bg-canvas p-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-ink-secondary">
+                        Skill &quot;{skillSearchQuery}&quot; belum ada di katalog resmi.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={proposingSkill}
+                        onClick={() => void handleProposeMissingSkill("learn")}
+                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-accent disabled:opacity-60"
+                      >
+                        {proposingSkill ? "Mengirim..." : `Usulkan "${skillSearchQuery.trim()}" ke Admin`}
+                      </button>
+                    </div>
+                  )}
+                  {proposeMsg && (
+                    <p className="w-full text-xs font-semibold text-primary pt-1">
+                      {proposeMsg}
                     </p>
                   )}
                 </div>
@@ -721,6 +764,23 @@ export default function OnboardingPage() {
                       </button>
                     );
                   })}
+                  {filteredCatalogSkills.length === 0 && (
+                    <div className="w-full rounded-xl border border-line bg-canvas p-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-ink-secondary">
+                        Skill &quot;{skillSearchQuery}&quot; belum ada di katalog resmi.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={proposingSkill}
+                        onClick={() => void handleProposeMissingSkill("teach")}
+                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-accent disabled:opacity-60"
+                      >
+                        {proposingSkill
+                          ? "Mengirim..."
+                          : `Usulkan "${skillSearchQuery.trim()}" (Dimiliki)`}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 

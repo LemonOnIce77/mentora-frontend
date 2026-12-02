@@ -37,6 +37,7 @@ interface SkillRequestItem {
   id: number;
   namaSkill: string;
   kategori: string;
+  targetType?: 'learn' | 'teach';
   alasan: string;
   status: string;
   adminNote?: string;
@@ -63,6 +64,7 @@ export default function SkillManagementPage() {
   // Propose new skill to Admin
   const [reqName, setReqName] = useState('');
   const [reqCategory, setReqCategory] = useState('Tech');
+  const [reqTargetType, setReqTargetType] = useState<'learn' | 'teach'>('learn');
   const [reqReason, setReqReason] = useState('');
   const [reqSubmitting, setReqSubmitting] = useState(false);
   const [reqFeedback, setReqFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -252,6 +254,7 @@ export default function SkillManagementPage() {
         body: JSON.stringify({
           namaSkill: clean,
           kategori: reqCategory,
+          targetType: reqTargetType,
           alasan: reqReason.trim(),
         }),
       });
@@ -543,7 +546,7 @@ export default function SkillManagementPage() {
                 <span>Skill yang Kamu Cari Belum Ada? Usulkan ke Admin</span>
               </h2>
               <p className="text-xs text-ink-muted mt-0.5 max-w-2xl">
-                Untuk menjaga katalog Mentora tetap rapi tanpa duplikat atau entri acak, penambahan skill baru ditinjau terlebih dahulu oleh Admin sebelum tersedia untuk semua pengguna.
+                Pilih apakah skill ini ingin kamu pelajari atau sudah kamu kuasai. Begitu disetujui Admin, skill langsung masuk katalog resmi <strong>dan otomatis terpasang ke profilmu</strong> tanpa perlu menambahkan ulang.
               </p>
             </div>
           </div>
@@ -565,21 +568,30 @@ export default function SkillManagementPage() {
               type="text"
               value={reqName}
               onChange={(e) => setReqName(e.target.value)}
-              placeholder="Nama skill yang diusulkan (mis. Flutter, Copywriting)"
+              placeholder="Nama skill (mis. Flutter, Blender 3D, Copywriting)"
               required
               minLength={2}
               maxLength={60}
               className="sm:col-span-4 px-3.5 py-2.5 rounded-xl border border-line bg-canvas text-xs text-ink focus:bg-surface focus:border-primary outline-none"
             />
             <select
+              aria-label="Penempatan skill di profil"
+              value={reqTargetType}
+              onChange={(e) => setReqTargetType(e.target.value as 'learn' | 'teach')}
+              className="sm:col-span-3 px-3 py-2.5 rounded-xl border border-line bg-canvas text-xs font-semibold text-ink focus:bg-surface focus:border-primary outline-none"
+            >
+              <option value="learn">Untuk: Ingin Dipelajari</option>
+              <option value="teach">Untuk: Sudah Dimiliki</option>
+            </select>
+            <select
               aria-label="Kategori skill yang diusulkan"
               value={reqCategory}
               onChange={(e) => setReqCategory(e.target.value)}
-              className="sm:col-span-3 px-3 py-2.5 rounded-xl border border-line bg-canvas text-xs font-semibold text-ink focus:bg-surface focus:border-primary outline-none"
+              className="sm:col-span-2 px-3 py-2.5 rounded-xl border border-line bg-canvas text-xs font-semibold text-ink focus:bg-surface focus:border-primary outline-none"
             >
               {SKILL_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
-                  Kategori: {c}
+                  {c}
                 </option>
               ))}
             </select>
@@ -587,17 +599,17 @@ export default function SkillManagementPage() {
               type="text"
               value={reqReason}
               onChange={(e) => setReqReason(e.target.value)}
-              placeholder="Deskripsi singkat (opsional)"
+              placeholder="Catatan singkat (opsional)"
               maxLength={140}
-              className="sm:col-span-3 px-3.5 py-2.5 rounded-xl border border-line bg-canvas text-xs text-ink focus:bg-surface focus:border-primary outline-none"
+              className="sm:col-span-2 px-3 py-2.5 rounded-xl border border-line bg-canvas text-xs text-ink focus:bg-surface focus:border-primary outline-none"
             />
             <button
               type="submit"
               disabled={reqSubmitting || !reqName.trim()}
-              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl action-primary text-xs font-bold disabled:opacity-60 transition"
+              className="sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl action-primary text-xs font-bold disabled:opacity-60 transition"
             >
               {reqSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-              <span>Usulkan</span>
+              <span className="sm:hidden">Usulkan</span>
             </button>
           </form>
 
@@ -607,7 +619,7 @@ export default function SkillManagementPage() {
                 Status Usulan Skill Kamu
               </p>
               <div className="flex flex-wrap gap-2">
-                {myRequests.slice(0, 6).map((r) => (
+                {myRequests.slice(0, 10).map((r) => (
                   <span
                     key={r.id}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
@@ -620,8 +632,11 @@ export default function SkillManagementPage() {
                   >
                     <Clock className="w-3 h-3" />
                     <span>{r.namaSkill}</span>
+                    <span className="text-[10px] opacity-80">
+                      · {r.targetType === 'teach' ? 'Dimiliki' : 'Dipelajari'}
+                    </span>
                     <span className="opacity-75">
-                      ({r.status === 'APPROVED' ? 'Disetujui' : r.status === 'REJECTED' ? 'Ditolak' : 'Menunggu Admin'})
+                      ({r.status === 'APPROVED' ? 'Disetujui & Terpasang' : r.status === 'REJECTED' ? 'Ditolak' : 'Menunggu Admin'})
                     </span>
                   </span>
                 ))}
