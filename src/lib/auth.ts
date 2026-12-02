@@ -17,6 +17,23 @@ import {
 const JWT_SECRET =
   process.env.JWT_SECRET || 'mentora_super_secret_jwt_key_sprint_1_2026';
 
+export const RETIRED_DUMMY_EMAILS = new Set([
+  'sulthoni@telkomuniversity.ac.id',
+  'aulia@telkomuniversity.ac.id',
+  'mentee@mentora.my.id',
+  'nara@mentora.my.id',
+  'rangga.pratama@telkomuniversity.ac.id',
+  'alya.syahrani@telkomuniversity.ac.id',
+  'bima.saputra@its.ac.id',
+  'dinda.maharani@unair.ac.id',
+  'farhan.nugroho@ub.ac.id',
+  'keisha.putri@ugm.ac.id',
+  'raka.mahendra@ui.ac.id',
+  'naufal.hidayat@itb.ac.id',
+  'nadia.kusuma@undip.ac.id',
+  'budi@student.telkomuniversity.ac.id',
+]);
+
 export interface TokenPayload {
   userId: number;
   email: string;
@@ -98,6 +115,9 @@ export async function getAuthUser(req: NextRequest) {
 
   const payload = verifyToken(token);
   if (!payload) return null;
+  if (payload.email && RETIRED_DUMMY_EMAILS.has(payload.email.toLowerCase().trim())) {
+    return null;
+  }
 
   const readFallbackUser = () => {
     let sessionObj: any = null;
@@ -182,41 +202,8 @@ export async function getAuthUser(req: NextRequest) {
     }
 
     if (!user) {
-      const fb = readFallbackUser();
-      if (!fb || !fb.email) return fb;
-      const cleanEmail = fb.email.toLowerCase().trim();
-      try {
-        const randomPwd = await hashPassword(`migrated_${cleanEmail}_${Date.now()}`);
-        user = await prisma.users.upsert({
-          where: { email: cleanEmail },
-          update: {},
-          create: {
-            nama_lengkap: fb.namaLengkap || cleanEmail.split('@')[0] || 'Pengguna Mentora',
-            nama_panggilan: fb.namaPanggilan || (fb.namaLengkap || '').split(' ')[0] || 'Pengguna',
-            email: cleanEmail,
-            password: randomPwd,
-            universitas: fb.universitas || null,
-            prodi: fb.prodi || null,
-            semester: fb.semester || null,
-            domisili: fb.domisili || null,
-            tgl_lahir: fb.tglLahir || null,
-            bio: fb.bio || null,
-            foto_profil: fb.fotoProfil || null,
-            role: fb.role || 'Mentee',
-            status_mentor: fb.statusMentor || 'NONE',
-            onboarding_completed: Boolean(fb.onboardingCompleted),
-            total_poin: Number(fb.totalPoin || 0),
-            mode_sesi: fb.modeSesi || 'Fleksibel',
-            latitude: typeof fb.latitude === 'number' ? fb.latitude : null,
-            longitude: typeof fb.longitude === 'number' ? fb.longitude : null,
-            created_at: new Date(),
-            updated_at: new Date(),
-          },
-          include: { _count: approvalCount },
-        });
-      } catch {
-        return fb;
-      }
+      // Akun yang sudah dihapus atau tidak terdaftar di database tidak boleh dihidupkan ulang dari cookie lama
+      return null;
     }
 
     const skills = await getUserSkills(user.id);

@@ -5,6 +5,7 @@ import {
   comparePassword,
   signToken,
   getUserSkills,
+  RETIRED_DUMMY_EMAILS,
 } from '@/lib/auth';
 import {
   getVaultProfile,
@@ -44,19 +45,43 @@ export async function POST(req: NextRequest) {
 
     // 1. Cari akun di database (jika terhubung)
     let dbUser: any = null;
+    let dbAvailable = true;
     try {
       dbUser = await prisma.users.findUnique({
         where: { email },
         include: { _count: approvalCount },
       });
     } catch (dbErr) {
+      dbAvailable = false;
       console.warn('Database tidak dapat diakses saat login, memeriksa runtime store & vault:', dbErr);
+    }
+
+    if (RETIRED_DUMMY_EMAILS.has(email) && !dbUser) {
+      return NextResponse.json(
+        {
+          code: 'ACCOUNT_NOT_FOUND',
+          message:
+            'Akun dengan email ini belum terdaftar di Mentora. Silakan daftar akun terlebih dahulu.',
+        },
+        { status: 404 }
+      );
     }
 
     const runtimeRec = resolveRuntimeUserByEmail(email);
     const vaultRec = getVaultProfile(req, email);
 
-    // 2. Jika akun tidak ditemukan di DB, Runtime Store, maupun Vault -> Notifikasi akun belum terdaftar!
+    // 2. Jika DB aktif dan akun tidak ada di DB (bukan admin alias) -> jangan hidupkan ulang akun dari cookie lama
+    if (dbAvailable && !dbUser && !runtimeRec?.isDemo) {
+      return NextResponse.json(
+        {
+          code: 'ACCOUNT_NOT_FOUND',
+          message:
+            'Akun dengan email ini belum terdaftar di Mentora. Silakan daftar akun terlebih dahulu.',
+        },
+        { status: 404 }
+      );
+    }
+
     if (!dbUser && !runtimeRec && !vaultRec) {
       return NextResponse.json(
         {
