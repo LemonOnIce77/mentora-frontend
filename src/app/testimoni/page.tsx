@@ -214,7 +214,7 @@ export default function TestimoniPage() {
 
         <section id="cerita-komunitas" aria-labelledby="judul-cerita" className="bg-surface px-4 py-14 sm:px-6 sm:py-20">
           <div className="mx-auto max-w-5xl">
-            <h2 id="judul-cerita" className="mb-8 font-serif text-3xl tracking-tight text-ink sm:mb-10 sm:text-4xl">Cerita Komunitas Mentora</h2>
+            <h2 id="judul-cerita" className="mb-8 text-2xl font-extrabold tracking-tight text-ink sm:mb-10 sm:text-3xl">Cerita Komunitas Mentora</h2>
             {total > 0 ? (
               <div className="grid items-start gap-8 lg:grid-cols-[minmax(240px,1fr)_2fr] lg:gap-12">
                 <aside aria-label="Ringkasan penilaian" className="rounded-2xl border border-line bg-canvas p-6">

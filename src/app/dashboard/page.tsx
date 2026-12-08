@@ -2546,7 +2546,7 @@ export default function DashboardPage() {
                                           </div>
 
                                           {approvedCert?.certificateNumber && (
-                                            <p className="font-mono text-[11px] font-bold text-primary">
+                                            <p className="tabular-nums tracking-wide text-[11px] font-bold text-primary">
                                               No: {approvedCert.certificateNumber}
                                             </p>
                                           )}

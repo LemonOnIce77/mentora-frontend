@@ -253,7 +253,7 @@ export default function ProfilePage() {
 
           <div className="flex-1 text-center sm:text-left space-y-1">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <h1 className="text-xl sm:text-2xl font-extrabold text-ink">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
                 {namaLengkap}
               </h1>
               <span

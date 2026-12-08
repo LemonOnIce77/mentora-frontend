@@ -201,7 +201,7 @@ export default function CertificateViewPage() {
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                 Nomor Sertifikat Resmi
               </p>
-              <p className="mt-0.5 font-mono text-sm font-extrabold text-primary">
+              <p className="mt-0.5 tabular-nums tracking-wide text-sm font-extrabold text-primary">
                 {cert.certificateNumber || cert.id}
               </p>
             </div>
@@ -219,7 +219,7 @@ export default function CertificateViewPage() {
             </p>
 
             <div className="space-y-1.5 py-2">
-              <h1 className="text-3xl font-black tracking-tight text-ink sm:text-5xl">
+              <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-5xl">
                 {cert.userName}
               </h1>
               <p className="text-sm font-semibold text-ink-secondary">
@@ -282,7 +282,7 @@ export default function CertificateViewPage() {
             </div>
 
             <div className="text-center sm:text-right">
-              <p className="font-handwriting text-2xl font-bold text-primary">
+              <p className="text-lg font-extrabold tracking-tight text-primary">
                 Tim Verifikasi Mentora
               </p>
               <div className="mt-1 ml-auto mr-auto sm:mr-0 h-px w-44 bg-line" />

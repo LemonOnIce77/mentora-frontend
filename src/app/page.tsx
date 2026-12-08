@@ -75,8 +75,8 @@ export default async function LandingPage() {
               </div>
 
               <div className="relative z-20 flex flex-col items-end justify-center gap-4 lg:pr-2">
-                <div className="font-handwriting text-ink text-3xl font-bold leading-none text-right sm:text-4xl">
-                  More Skills<br />Brighter Friends
+                <div className="text-xl font-extrabold tracking-tight text-primary text-right sm:text-2xl">
+                  More Skills · Brighter Friends
                 </div>
 
                 <div className="w-full max-w-[390px] rounded-[26px] border border-primary-border bg-primary-soft px-7 py-6 text-primary shadow-soft-card -rotate-1">

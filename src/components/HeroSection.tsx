@@ -83,12 +83,8 @@ export default function HeroSection() {
             justify-center gap-5 lg:pr-2">
 
             {/* TAGLINE */}
-            <div className="font-handwriting text-ink
-              text-3xl md:text-4xl font-bold leading-tight
-              text-right mb-1">
-              More Skills
-              <br />
-              Brighter Friends
+            <div className="text-xl md:text-2xl font-extrabold tracking-tight text-primary text-right mb-1">
+              More Skills · Brighter Friends
             </div>
 
             {/* KARTU CHARCOAL */}

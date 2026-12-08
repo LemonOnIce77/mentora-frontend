@@ -401,7 +401,7 @@ export default function OnboardingPage() {
                 LANGKAH 1 DARI 2
               </div>
 
-              <h1 className="text-3xl sm:text-4xl font-extrabold text-ink leading-tight">
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink leading-tight">
                 Yuk, lengkapi <br />
                 data dirimu!
               </h1>
@@ -411,10 +411,9 @@ export default function OnboardingPage() {
                 belajar yang lebih relevan.
               </p>
 
-              <div className="pt-2 font-handwriting text-2xl font-bold text-ink -rotate-2">
+              <div className="pt-2 text-lg font-extrabold tracking-tight text-primary">
                 Satu langkah lagi <br />
-                menuju versi terbaik <br />
-                dirimu!
+                menuju versi terbaik dirimu!
               </div>
 
               {/* Informative Card */}
@@ -655,7 +654,7 @@ export default function OnboardingPage() {
                 <div className="inline-block px-3 py-1 rounded-full bg-primary-tint text-primary border border-primary-border text-xs font-bold tracking-wider uppercase mb-2">
                   PILIH AKTIVITAS KEMAMPUAN LEBIH CEPAT
                 </div>
-                <h1 className="text-3xl font-extrabold text-ink">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
                   Pilih skill yang ingin kamu pelajari
                 </h1>
                 <p className="text-xs text-ink-muted mt-1">
@@ -828,15 +827,15 @@ export default function OnboardingPage() {
 
             {/* Right Column: Tips & Complete Action */}
             <div className="lg:col-span-4 space-y-5">
-              <div className="rounded-3xl border border-line bg-canvas p-6 text-ink">
+              <div className="rounded-3xl border border-line bg-surface p-6 text-ink shadow-soft-card">
                 <div className="relative z-10 space-y-4">
-                  <h3 className="text-lg font-black leading-snug">
+                  <h3 className="text-lg font-extrabold leading-snug tracking-tight">
                     Mulai perjalanan <br />
                     belajarmu hari ini <br />
                     bareng Mentora!
                   </h3>
-                  <div className="font-handwriting text-2xl font-bold -rotate-2 text-ink-secondary">
-                    More Skills Brighter Friends
+                  <div className="text-sm font-bold tracking-tight text-primary">
+                    More Skills · Brighter Friends
                   </div>
                 </div>
               </div>

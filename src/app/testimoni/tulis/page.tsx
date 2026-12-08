@@ -70,7 +70,7 @@ export default function TulisUlasanPage() {
 
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
                 Tulis Ulasan
               </h1>
 

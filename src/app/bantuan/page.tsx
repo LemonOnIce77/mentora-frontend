@@ -54,7 +54,7 @@ export default function BantuanPage() {
             PUSAT BANTUAN MENTORA
           </span>
 
-          <h1 className="mt-6 text-4xl md:text-5xl font-extrabold">
+          <h1 className="mt-6 text-3xl sm:text-5xl font-extrabold tracking-tight text-ink">
             Ada yang bisa kami bantu?
           </h1>
 

@@ -64,7 +64,7 @@ export default function Footer({ workspace = false }: { workspace?: boolean }) {
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink-secondary">
               Platform pertukaran keahlian antarmahasiswa untuk berbagi ilmu, menambah relasi, dan membangun portofolio.
             </p>
-            <p className="mt-4 font-handwriting text-2xl text-primary">More Skills Brighter Friends</p>
+            <p className="mt-4 text-sm font-bold tracking-tight text-primary">More Skills · Brighter Friends</p>
           </div>
           {groups.map(({ title, links }) => (
             <nav key={title} aria-label={title} className="min-w-0">

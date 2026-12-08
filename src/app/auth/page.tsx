@@ -256,8 +256,8 @@ function AuthContent() {
 
         {/* Bottom Badge Stickers */}
         <div className="pt-4 flex items-center justify-between max-w-md">
-          <div className="font-handwriting text-3xl font-bold text-ink -rotate-2">
-            More Skills <br />
+          <div className="text-lg font-extrabold tracking-tight text-primary">
+            More Skills · <br />
             Brighter Friends
           </div>
 

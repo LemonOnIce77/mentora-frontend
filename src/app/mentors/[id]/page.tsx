@@ -461,7 +461,7 @@ export default function MentorDetailPage() {
                             <span>Resmi</span>
                           </span>
                         </div>
-                        <p className="font-mono text-[11px] font-bold text-primary">
+                        <p className="tabular-nums tracking-wide text-[11px] font-bold text-primary">
                           {cert.certificateNumber}
                         </p>
                         <p className="text-[11px] text-ink-muted">
