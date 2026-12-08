@@ -134,6 +134,7 @@ export async function GET(req: NextRequest) {
         latitude: true,
         longitude: true,
         bio: true,
+        pengalaman_mengajar: true,
         foto_profil: true,
         role: true,
         status_mentor: true,
@@ -209,7 +210,10 @@ export async function GET(req: NextRequest) {
         latitude: m.latitude,
         longitude: m.longitude,
         bio: m.bio ?? '',
-        pengalamanMengajar: latestApp?.alasan_mengajar ?? '',
+        pengalamanMengajar:
+          (typeof m.pengalaman_mengajar === 'string' && m.pengalaman_mengajar.trim()) ||
+          latestApp?.alasan_mengajar ||
+          '',
         tahunPengalaman: latestApp?.tahun_pengalaman ?? 1,
         tautanPortofolio: latestApp?.tautan_portofolio ?? '',
         completedSessionsCount: completedStats.get(String(m.id)) || 0,

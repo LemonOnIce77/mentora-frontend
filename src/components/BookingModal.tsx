@@ -120,21 +120,24 @@ export default function BookingModal({
       })
       .catch(() => {});
 
-    const localSlots = getMentorAvailabilitySlots(mentor.id, mentor.namaLengkap);
-    setMentorSlots(localSlots);
+    setMentorSlots([]);
 
-    // Sinkronisasi tambahan dengan API jadwal jika tersedia
+    // Sinkronisasi langsung dengan API jadwal server (source of truth)
     fetch(`/api/schedules?mentorId=${mentor.id}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (Array.isArray(data?.slots) && data.slots.length > 0) {
+        if (Array.isArray(data?.slots)) {
           const sorted = [...data.slots].sort((a: AvailabilitySlot, b: AvailabilitySlot) =>
             `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
           );
           setMentorSlots(sorted);
+        } else {
+          setMentorSlots(getMentorAvailabilitySlots(mentor.id));
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setMentorSlots(getMentorAvailabilitySlots(mentor.id));
+      });
 
     const today = dayInWib();
     const suggested = initialDate ?? shiftDay(today, 1);
@@ -240,10 +243,19 @@ export default function BookingModal({
   const duration = (end - start) / 60_000;
   const closeBooking = () => onClose(success ? tanggalSesi : undefined);
 
+  const selectedSlot = selectedSlotId
+    ? annotatedSlots.find((s) => s.id === selectedSlotId) || null
+    : null;
+  const lockedMetode: "Online" | "Offline" | null =
+    selectedSlot && (selectedSlot.metode === "Online" || selectedSlot.metode === "Offline")
+      ? selectedSlot.metode
+      : null;
+
   const locationOptions =
     metode === "Online" ? ONLINE_PLATFORM_OPTIONS : OFFLINE_LOCATION_OPTIONS;
 
   const handleMetodeChange = (newMetode: "Online" | "Offline") => {
+    if (lockedMetode && newMetode !== lockedMetode) return;
     setMetode(newMetode);
     setCustomLokasi("");
     if (newMetode === "Online") {
@@ -260,12 +272,12 @@ export default function BookingModal({
     setJamMulai(slot.jamMulai);
     setJamSelesai(slot.jamSelesai);
     if (slot.metode === "Online" || slot.metode === "Offline") {
-      handleMetodeChange(slot.metode);
+      setMetode(slot.metode);
+      setCustomLokasi("");
       const opts =
         slot.metode === "Online" ? ONLINE_PLATFORM_OPTIONS : OFFLINE_LOCATION_OPTIONS;
-      if (opts.some((o) => o.value === slot.lokasiDefault)) {
-        setLokasiPreset(slot.lokasiDefault);
-      }
+      const matchOpt = opts.find((o) => o.value === slot.lokasiDefault);
+      setLokasiPreset(matchOpt ? matchOpt.value : opts[0].value);
     }
     setErrorMsg("");
   };
@@ -313,6 +325,10 @@ export default function BookingModal({
           ? "Pilih platform atau isi tautan rapat online."
           : "Pilih tempat bertemu atau isi lokasi tatap muka.",
       );
+      return;
+    }
+    if (lockedMetode && metode !== lockedMetode) {
+      setErrorMsg(`Slot yang dipilih hanya tersedia untuk metode ${lockedMetode}.`);
       return;
     }
 
@@ -702,18 +718,28 @@ export default function BookingModal({
 
               {/* Pilihan Metode Sesi */}
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-ink-secondary">
-                  Metode Belajar
-                </label>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+                  <label className="block text-xs font-bold text-ink-secondary">
+                    Metode Belajar
+                  </label>
+                  {lockedMetode && (
+                    <span className="rounded-full border border-primary/25 bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
+                      Khusus {lockedMetode} sesuai jadwal mentor
+                    </span>
+                  )}
+                </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
+                    disabled={lockedMetode === "Offline"}
                     aria-pressed={metode === "Online"}
                     onClick={() => handleMetodeChange("Online")}
                     className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                      metode === "Online"
-                        ? "border-primary bg-primary-tint/70 text-primary"
-                        : "border-line bg-surface text-ink-secondary hover:bg-canvas"
+                      lockedMetode === "Offline"
+                        ? "cursor-not-allowed border-line/60 bg-canvas/60 text-ink-muted opacity-45"
+                        : metode === "Online"
+                          ? "border-primary bg-primary-tint/70 text-primary"
+                          : "border-line bg-surface text-ink-secondary hover:bg-canvas"
                     }`}
                   >
                     <Video className="h-4 w-4" />
@@ -722,12 +748,15 @@ export default function BookingModal({
 
                   <button
                     type="button"
+                    disabled={lockedMetode === "Online"}
                     aria-pressed={metode === "Offline"}
                     onClick={() => handleMetodeChange("Offline")}
                     className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                      metode === "Offline"
-                        ? "border-primary bg-primary-soft/60 text-primary"
-                        : "border-line bg-surface text-ink-secondary hover:bg-canvas"
+                      lockedMetode === "Online"
+                        ? "cursor-not-allowed border-line/60 bg-canvas/60 text-ink-muted opacity-45"
+                        : metode === "Offline"
+                          ? "border-primary bg-primary-soft/60 text-primary"
+                          : "border-line bg-surface text-ink-secondary hover:bg-canvas"
                     }`}
                   >
                     <MapPin className="h-4 w-4" />

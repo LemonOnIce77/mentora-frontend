@@ -79,13 +79,15 @@ export async function GET(req: NextRequest) {
 
     const missingSkills = taughtSkills.length === 0 && learnSkills.length === 0;
 
-    // Ambil daftar kandidat pengguna nyata (Mentee & sesama Mentor, tanpa Admin dan tanpa akun dummy)
+    // Ambil daftar kandidat pengguna nyata yang profil & skill-nya sudah lengkap (tanpa Admin, tanpa akun dummy, tanpa akun yang belum onboarding)
     let candidates: any[] = [];
     try {
-      candidates = await (p.users || p.user)?.findMany({
+      const rawCandidates = await (p.users || p.user)?.findMany({
         where: {
           id: { not: currentUserId },
           role: { notIn: ['Admin', 'ADMIN'] },
+          onboarding_completed: true,
+          user_skills: { some: {} },
         },
         include: {
           _count: approvalCount,
@@ -94,6 +96,15 @@ export async function GET(req: NextRequest) {
           },
         },
       }) || [];
+
+      candidates = rawCandidates.filter((cand: any) => {
+        const hasName = Boolean(String(cand.nama_lengkap || '').trim());
+        const hasUni = Boolean(String(cand.universitas || '').trim());
+        const hasProdi = Boolean(String(cand.prodi || '').trim());
+        const hasDomisili = Boolean(String(cand.domisili || '').trim());
+        const hasSkills = Array.isArray(cand.user_skills) && cand.user_skills.length > 0;
+        return Boolean(cand.onboarding_completed) && hasName && hasUni && hasProdi && hasDomisili && hasSkills;
+      });
     } catch {
       candidates = [];
     }

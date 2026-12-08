@@ -3,13 +3,12 @@ import { getAuthUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
   type AvailabilitySlot,
-  generateDefaultAvailabilitySlots,
   hasTimeOverlap,
 } from "@/lib/mentor-schedules";
 
 export const dynamic = "force-dynamic";
 
-let scheduleStore: AvailabilitySlot[] = generateDefaultAvailabilitySlots();
+let scheduleStore: AvailabilitySlot[] = [];
 
 function mapDbSlot(row: {
   id: string;
@@ -46,14 +45,8 @@ export async function GET(req: NextRequest) {
         where: { mentor_id: BigInt(mentorId) },
         orderBy: [{ tanggal: "asc" }, { jam_mulai: "asc" }],
       });
-      if (rows.length > 0) {
-        return NextResponse.json(
-          { slots: rows.map(mapDbSlot) },
-          { headers: { "Cache-Control": "no-store" } },
-        );
-      }
       return NextResponse.json(
-        { slots: generateDefaultAvailabilitySlots(mentorId) },
+        { slots: rows.map(mapDbSlot) },
         { headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -75,13 +68,7 @@ export async function GET(req: NextRequest) {
       .filter((s) => Number(s.mentorId) === mentorId)
       .sort((a, b) => `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`));
 
-    if (filtered.length > 0) {
-      return NextResponse.json({ slots: filtered }, { headers: { "Cache-Control": "no-store" } });
-    }
-    return NextResponse.json(
-      { slots: generateDefaultAvailabilitySlots(mentorId) },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return NextResponse.json({ slots: filtered }, { headers: { "Cache-Control": "no-store" } });
   }
 
   const sorted = [...scheduleStore].sort((a, b) =>
@@ -128,7 +115,11 @@ export async function POST(req: NextRequest) {
 
     const mentorId = Number(user.id);
     const mentorName = user.namaLengkap || user.namaPanggilan || "Mentor";
-    const slotId = `slot-${mentorId}-${Date.now()}`;
+    const requestedId =
+      typeof body.id === "string" && /^slot-[a-zA-Z0-9_-]{3,64}$/.test(body.id.trim())
+        ? body.id.trim()
+        : null;
+    const slotId = requestedId || `slot-${mentorId}-${Date.now()}`;
 
     try {
       const existingSlots = await prisma.mentor_schedules.findMany({

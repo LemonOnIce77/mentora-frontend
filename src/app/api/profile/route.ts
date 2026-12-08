@@ -21,14 +21,22 @@ const profileSelect = {
   domisili: true,
   tgl_lahir: true,
   bio: true,
+  pengalaman_mengajar: true,
   foto_profil: true,
   mode_sesi: true,
   latitude: true,
   longitude: true,
+  role: true,
+  status_mentor: true,
+  total_poin: true,
   onboarding_completed: true,
 };
 
-function formatProfile(user: any) {
+function formatProfile(user: any, fallbackPengalaman = '') {
+  const pengalamanMengajar =
+    (typeof user.pengalaman_mengajar === 'string' ? user.pengalaman_mengajar.trim() : '') ||
+    fallbackPengalaman ||
+    '';
   return {
     id: user.id.toString(),
     namaLengkap: user.nama_lengkap ?? '',
@@ -40,10 +48,14 @@ function formatProfile(user: any) {
     domisili: user.domisili ?? '',
     tglLahir: user.tgl_lahir ?? '',
     bio: user.bio ?? '',
+    pengalamanMengajar,
     fotoProfil: user.foto_profil ?? '',
     modeSesi: user.mode_sesi ?? 'Fleksibel',
     latitude: user.latitude ?? null,
     longitude: user.longitude ?? null,
+    role: user.role ?? 'Mentee',
+    statusMentor: user.status_mentor ?? 'NONE',
+    totalPoin: Number(user.total_poin ?? 0),
     onboardingCompleted: Boolean(user.onboarding_completed),
   };
 }
@@ -85,10 +97,14 @@ export async function GET(req: NextRequest) {
             domisili: authUser.domisili ?? '',
             tglLahir: (authUser as any).tglLahir ?? '',
             bio: authUser.bio ?? '',
+            pengalamanMengajar: (authUser as any).pengalamanMengajar ?? '',
             fotoProfil: authUser.fotoProfil ?? '',
             modeSesi: authUser.modeSesi ?? 'Fleksibel',
             latitude: (authUser as any).latitude ?? null,
             longitude: (authUser as any).longitude ?? null,
+            role: authUser.role ?? 'Mentee',
+            statusMentor: authUser.statusMentor ?? 'NONE',
+            totalPoin: Number((authUser as any).totalPoin ?? 0),
             onboardingCompleted: Boolean(authUser.onboardingCompleted),
           },
         },
@@ -96,10 +112,24 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    let fallbackPengalaman = '';
+    if (!user.pengalaman_mengajar || !user.pengalaman_mengajar.trim()) {
+      try {
+        const latestApprovedApp = await prisma.mentor_applications.findFirst({
+          where: { user_id: BigInt(authUser.id), status: 'APPROVED' },
+          orderBy: [{ reviewed_at: 'desc' }, { id: 'desc' }],
+          select: { alasan_mengajar: true },
+        });
+        fallbackPengalaman = latestApprovedApp?.alasan_mengajar?.trim() || '';
+      } catch {
+        // Ignore fallback lookup errors
+      }
+    }
+
     return NextResponse.json(
       {
         success: true,
-        profile: formatProfile(user),
+        profile: formatProfile(user, fallbackPengalaman),
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
@@ -160,6 +190,9 @@ export async function PUT(req: NextRequest) {
     if (body.bio !== undefined) {
       data.bio = nullableString(body.bio);
     }
+    if (body.pengalamanMengajar !== undefined) {
+      data.pengalaman_mengajar = nullableString(body.pengalamanMengajar);
+    }
     if (body.fotoProfil !== undefined) {
       data.foto_profil = nullableString(body.fotoProfil);
     }
@@ -197,6 +230,8 @@ export async function PUT(req: NextRequest) {
       domisili: (data.domisili as string) ?? authUser.domisili ?? '',
       tglLahir: (data.tgl_lahir as string) ?? (authUser as any).tglLahir ?? '',
       bio: (data.bio as string) ?? authUser.bio ?? '',
+      pengalamanMengajar:
+        (data.pengalaman_mengajar as string) ?? (authUser as any).pengalamanMengajar ?? '',
       fotoProfil: (data.foto_profil as string) ?? authUser.fotoProfil ?? '',
       modeSesi: (data.mode_sesi as string) ?? authUser.modeSesi ?? 'Fleksibel',
       latitude:

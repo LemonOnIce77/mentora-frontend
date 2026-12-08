@@ -77,6 +77,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
             status_mentor: status,
             role: approved ? 'Mentor' : 'Mentee',
             onboarding_completed: true,
+            ...(approved && app.alasan_mengajar?.trim()
+              ? { pengalaman_mengajar: app.alasan_mengajar.trim() }
+              : {}),
             updated_at: now,
           },
         });

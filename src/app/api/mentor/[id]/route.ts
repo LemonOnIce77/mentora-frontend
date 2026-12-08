@@ -129,7 +129,10 @@ export async function GET(
           semester: user.semester || '',
           domisili: user.domisili || '',
           bio: user.bio || '',
-          pengalamanMengajar: latestApp?.alasan_mengajar || '',
+          pengalamanMengajar:
+            (typeof user.pengalaman_mengajar === 'string' && user.pengalaman_mengajar.trim()) ||
+            latestApp?.alasan_mengajar ||
+            '',
           tahunPengalaman: latestApp?.tahun_pengalaman || 1,
           tautanPortofolio: latestApp?.tautan_portofolio || '',
           fotoProfil: user.foto_profil || '',
@@ -175,6 +178,7 @@ export async function GET(
           semester: requester.semester || '',
           domisili: requester.domisili || '',
           bio: requester.bio || '',
+          pengalamanMengajar: (requester as any).pengalamanMengajar || '',
           fotoProfil: requester.fotoProfil || '',
           totalPoin: Number(requester.totalPoin || 0),
           modeSesi: requester.modeSesi || 'Fleksibel',

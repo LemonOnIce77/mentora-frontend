@@ -651,7 +651,7 @@ export default function ChatPage() {
 
     if (q.includes('jadwal') || q.includes('kosong') || q.includes('available') || q.includes('kapan') || q.includes('jam')) {
       const mId = Number(currentRoom?.partnerId || 0);
-      const slots = getMentorAvailabilitySlots(mId, mName);
+      const slots = getMentorAvailabilitySlots(mId);
       const openSlots = slots
         .filter(
           (s) =>

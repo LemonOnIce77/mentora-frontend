@@ -2370,6 +2370,14 @@ export default function DashboardPage() {
                             <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
                               Profil dan keahlianmu tampil di daftar mentor. Mahasiswa lain dapat melihat profil dan memesan sesi belajar denganmu.
                             </p>
+                            <div className="mt-2.5">
+                              <Link
+                                href="/profile"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-bold text-primary transition hover:bg-primary-soft/50"
+                              >
+                                <span>Lengkapi / Edit Pengalaman Mengajar</span>
+                              </Link>
+                            </div>
                           </div>
                         </div>
 

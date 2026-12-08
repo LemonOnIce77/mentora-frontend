@@ -98,6 +98,7 @@ export async function POST(req: NextRequest) {
             role: 'Mentee',
             status_mentor: 'PENDING',
             dokumen_kredensial: doc?.file_name || dokumenNama,
+            ...(experience ? { pengalaman_mengajar: experience } : {}),
             updated_at: now,
           },
         });

@@ -361,10 +361,25 @@ export default function MentorDetailPage() {
                 ) : null}
               </div>
               <div className="rounded-2xl border border-line bg-canvas p-4 space-y-2.5">
-                <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-wrap">
-                  {mentor.pengalamanMengajar ||
-                    'Berpengalaman membimbing sesama mahasiswa dalam proyek kuliah, praktikum, dan pendalaman materi.'}
-                </p>
+                {mentor.pengalamanMengajar ? (
+                  <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-wrap">
+                    {mentor.pengalamanMengajar}
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm text-ink-muted italic leading-relaxed">
+                      Mentor belum menambahkan catatan pengalaman mengajar khusus.
+                    </p>
+                    {currentUser && Number(currentUser.id) === Number(mentor.id) && (
+                      <Link
+                        href="/profile"
+                        className="text-xs font-bold text-primary hover:underline"
+                      >
+                        Isi Pengalaman di Profil →
+                      </Link>
+                    )}
+                  </div>
+                )}
                 {mentor.tautanPortofolio &&
                   /^https?:\/\//i.test(mentor.tautanPortofolio) && (
                     <a

@@ -36,6 +36,7 @@ export default function ProfilePage() {
   const [semester, setSemester] = useState("");
   const [domisili, setDomisili] = useState("");
   const [bio, setBio] = useState("");
+  const [pengalamanMengajar, setPengalamanMengajar] = useState("");
   const [fotoProfil, setFotoProfil] = useState("");
   const [modeSesi, setModeSesi] = useState("Fleksibel");
   const [latitude, setLatitude] = useState<number | null>(null);
@@ -70,6 +71,7 @@ export default function ProfilePage() {
         setSemester(p.semester || "");
         setDomisili(p.domisili || "");
         setBio(p.bio || "");
+        setPengalamanMengajar(p.pengalamanMengajar || "");
         setFotoProfil(p.fotoProfil || "");
         setModeSesi(p.modeSesi || "Fleksibel");
         setLatitude(p.latitude ?? null);
@@ -164,6 +166,7 @@ export default function ProfilePage() {
           semester,
           domisili,
           bio,
+          pengalamanMengajar,
           fotoProfil,
           modeSesi,
           latitude,
@@ -204,14 +207,22 @@ export default function ProfilePage() {
       <Navbar />
 
       <main className="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1">
-        {/* Navigation link back to dashboard */}
+        {/* Navigation link back */}
         <div className="mb-6">
           <Link
-            href="/dashboard"
+            href={
+              statusMentor === "APPROVED" || role.toLowerCase() === "mentor"
+                ? "/matching"
+                : "/dashboard"
+            }
             className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-bold text-ink shadow-2xs transition hover:border-primary hover:text-primary hover:bg-primary-soft/30 active:scale-[0.98]"
           >
             <ArrowLeft className="w-4 h-4 text-primary" />
-            <span>Kembali ke Dashboard Mentora</span>
+            <span>
+              {statusMentor === "APPROVED" || role.toLowerCase() === "mentor"
+                ? "Kembali ke Cari Partner"
+                : "Kembali ke Dashboard Mentora"}
+            </span>
           </Link>
         </div>
 
@@ -437,6 +448,24 @@ export default function ProfilePage() {
               className="w-full px-4 py-2.5 rounded-xl border border-line text-sm text-ink focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none resize-none"
             />
           </div>
+
+          {(statusMentor === "APPROVED" || role.toLowerCase() === "mentor") && (
+            <div>
+              <label className="block text-xs font-bold text-ink-secondary mb-1.5">
+                Pengalaman Mengajar & Mentoring
+              </label>
+              <textarea
+                rows={3}
+                value={pengalamanMengajar}
+                onChange={(e) => setPengalamanMengajar(e.target.value)}
+                placeholder="Contoh: Asisten praktikum Pemrograman Web 2 semester, membimbing 10+ mahasiswa persiapan lomba UI/UX, dll."
+                className="w-full px-4 py-2.5 rounded-xl border border-line text-sm text-ink focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none resize-none"
+              />
+              <p className="mt-1 text-[11px] text-ink-muted">
+                Ditampilkan di kartu profil mentormu agar calon mentee mengenal pengalaman mengajarmu.
+              </p>
+            </div>
+          )}
           {/* Mode Sesi Pilihan */}
           <div>
             <label className="block text-xs font-bold text-ink-secondary mb-2">

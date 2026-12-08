@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { dayInWib, shiftDay } from "@/lib/session-date";
 import {
   AvailabilitySlot,
   BookedSessionRecord,
   OFFLINE_LOCATION_OPTIONS,
   ONLINE_PLATFORM_OPTIONS,
-  generateDefaultAvailabilitySlots,
   hasTimeOverlap,
   isActiveBooking,
   loadStoredAvailabilitySlots,
@@ -19,6 +18,7 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
+  Loader2,
   MapPin,
   Plus,
   Trash2,
@@ -46,6 +46,9 @@ export default function AvailabilityManager({
   bookedSessions,
 }: Props) {
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tanggal, setTanggal] = useState(() => shiftDay(dayInWib(), 1));
   const [jamMulai, setJamMulai] = useState("10:00");
@@ -56,29 +59,48 @@ export default function AvailabilityManager({
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  useEffect(() => {
-    const allStored = loadStoredAvailabilitySlots();
-    const mine = allStored.filter((s) => Number(s.mentorId) === Number(mentorId));
-    if (mine.length > 0) {
-      setSlots(
-        mine.sort((a, b) => `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`)),
+  const persistMentorSlots = useCallback(
+    (nextMine: AvailabilitySlot[]) => {
+      const sorted = [...nextMine].sort((a, b) =>
+        `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
       );
-    } else {
-      const defaults = generateDefaultAvailabilitySlots(mentorId, mentorName);
-      setSlots(defaults);
-    }
-  }, [mentorId, mentorName]);
+      setSlots(sorted);
+      const others = loadStoredAvailabilitySlots().filter(
+        (s) => Number(s.mentorId) !== Number(mentorId),
+      );
+      saveStoredAvailabilitySlots([...others, ...sorted]);
+    },
+    [mentorId],
+  );
 
-  const persistMentorSlots = (nextMine: AvailabilitySlot[]) => {
-    const sorted = [...nextMine].sort((a, b) =>
-      `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
-    );
-    setSlots(sorted);
-    const others = loadStoredAvailabilitySlots().filter(
-      (s) => Number(s.mentorId) !== Number(mentorId),
-    );
-    saveStoredAvailabilitySlots([...others, ...sorted]);
-  };
+  useEffect(() => {
+    let active = true;
+    setLoadingSlots(true);
+    fetch(`/api/schedules?mentorId=${mentorId}`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Gagal memuat jadwal dari server");
+        const data = await res.json();
+        if (!active) return;
+        const serverSlots = Array.isArray(data?.slots) ? (data.slots as AvailabilitySlot[]) : [];
+        persistMentorSlots(serverSlots);
+      })
+      .catch(() => {
+        if (!active) return;
+        const mine = loadStoredAvailabilitySlots().filter(
+          (s) => Number(s.mentorId) === Number(mentorId),
+        );
+        setSlots(
+          mine.sort((a, b) => `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`)),
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingSlots(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [mentorId, persistMentorSlots]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -102,6 +124,7 @@ export default function AvailabilityManager({
 
   const handleSaveSlot = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setErrorMsg("");
     setSuccessMsg("");
 
@@ -114,7 +137,6 @@ export default function AvailabilityManager({
       return;
     }
 
-    // Validasi anti-tumpang tindih (FR-11)
     const overlap = slots.find(
       (s) =>
         s.id !== editingId &&
@@ -127,51 +149,76 @@ export default function AvailabilityManager({
       return;
     }
 
-    if (editingId) {
-      const updated = slots.map((s) =>
-        s.id === editingId
-          ? { ...s, tanggal, jamMulai, jamSelesai, metode, lokasiDefault, catatan }
-          : s,
-      );
-      persistMentorSlots(updated);
-      fetch("/api/schedules", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+    setSaving(true);
+    try {
+      if (editingId) {
+        const res = await fetch("/api/schedules", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: editingId,
+            tanggal,
+            jamMulai,
+            jamSelesai,
+            metode,
+            lokasiDefault,
+            catatan: catatan.trim(),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setErrorMsg(data.message || "Gagal memperbarui slot jadwal di server.");
+          return;
+        }
+        const savedSlot: AvailabilitySlot = data.slot || {
           id: editingId,
+          mentorId,
+          mentorName,
           tanggal,
           jamMulai,
           jamSelesai,
           metode,
           lokasiDefault,
-          catatan,
-        }),
-      }).catch(() => {});
-      setSuccessMsg("Jadwal ketersediaan berhasil diperbarui.");
+          catatan: catatan.trim(),
+        };
+        persistMentorSlots(slots.map((s) => (s.id === editingId ? savedSlot : s)));
+        setSuccessMsg("Jadwal ketersediaan berhasil diperbarui.");
+        resetForm();
+        return;
+      }
+
+      const newId = `slot-${mentorId}-${Date.now()}`;
+      const payload: AvailabilitySlot = {
+        id: newId,
+        mentorId,
+        mentorName,
+        tanggal,
+        jamMulai,
+        jamSelesai,
+        metode,
+        lokasiDefault,
+        catatan: catatan.trim() || "Slot terbuka untuk mentoring 1-on-1",
+      };
+
+      const res = await fetch("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.message || "Gagal menyimpan slot jadwal ke server.");
+        return;
+      }
+      const createdSlot: AvailabilitySlot = data.slot || payload;
+      persistMentorSlots([...slots.filter((s) => s.id !== createdSlot.id), createdSlot]);
+      setSuccessMsg("Slot jadwal ketersediaan baru berhasil disimpan dan langsung tampil di Mentee.");
       resetForm();
-      return;
+    } catch {
+      setErrorMsg("Kendala koneksi saat menyimpan slot jadwal ke server.");
+    } finally {
+      setSaving(false);
     }
-
-    const newSlot: AvailabilitySlot = {
-      id: `slot-${mentorId}-${Date.now()}`,
-      mentorId,
-      mentorName,
-      tanggal,
-      jamMulai,
-      jamSelesai,
-      metode,
-      lokasiDefault,
-      catatan: catatan.trim() || "Slot terbuka untuk mentoring 1-on-1",
-    };
-
-    persistMentorSlots([...slots, newSlot]);
-    fetch("/api/schedules", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newSlot),
-    }).catch(() => {});
-    setSuccessMsg("Slot jadwal ketersediaan baru berhasil ditambahkan.");
-    resetForm();
   };
 
   const handleEdit = (slot: AvailabilitySlot) => {
@@ -186,12 +233,27 @@ export default function AvailabilityManager({
     setSuccessMsg("");
   };
 
-  const handleDelete = (id: string) => {
-    const next = slots.filter((s) => s.id !== id);
-    persistMentorSlots(next);
-    fetch(`/api/schedules?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
-    if (editingId === id) resetForm();
-    setSuccessMsg("Slot jadwal berhasil dihapus.");
+  const handleDelete = async (id: string) => {
+    if (deletingId) return;
+    setDeletingId(id);
+    setErrorMsg("");
+    setSuccessMsg("");
+    try {
+      const res = await fetch(`/api/schedules?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setErrorMsg(data.message || "Gagal menghapus slot jadwal di server.");
+        return;
+      }
+      const next = slots.filter((s) => s.id !== id);
+      persistMentorSlots(next);
+      if (editingId === id) resetForm();
+      setSuccessMsg("Slot jadwal berhasil dihapus.");
+    } catch {
+      setErrorMsg("Kendala koneksi saat menghapus slot jadwal.");
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const isSlotBooked = (slot: AvailabilitySlot) =>
@@ -208,6 +270,11 @@ export default function AvailabilityManager({
           slot.jamSelesai,
         ),
     );
+
+  const isSlotPast = (slot: AvailabilitySlot) =>
+    Date.parse(`${slot.tanggal}T${slot.jamMulai}+07:00`) <= Date.now();
+
+  const activeSlotsCount = slots.filter((s) => !isSlotPast(s)).length;
 
   const locationChoices =
     metode === "Offline"
@@ -279,7 +346,7 @@ export default function AvailabilityManager({
               value={jamMulai}
               onChange={(e) => setJamMulai(e.target.value)}
               required
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-primary"
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-sm text-ink outline-none focus:border-primary"
             />
           </div>
           <div>
@@ -291,7 +358,7 @@ export default function AvailabilityManager({
               value={jamSelesai}
               onChange={(e) => setJamSelesai(e.target.value)}
               required
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-primary"
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-sm text-ink outline-none focus:border-primary"
             />
           </div>
         </div>
@@ -350,10 +417,17 @@ export default function AvailabilityManager({
 
         <button
           type="submit"
-          className="action-primary inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold shadow-xs transition"
+          disabled={saving}
+          className="action-primary inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold shadow-xs transition disabled:opacity-60"
         >
-          <Plus className="size-4" />
-          <span>{editingId ? "Simpan Perubahan Jadwal" : "Tambahkan Slot Tersedia"}</span>
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+          <span>
+            {saving
+              ? "Menyimpan..."
+              : editingId
+                ? "Simpan Perubahan Jadwal"
+                : "Tambahkan Slot Tersedia"}
+          </span>
         </button>
       </form>
 
@@ -365,15 +439,20 @@ export default function AvailabilityManager({
               Daftar Jadwal Ketersediaan Kamu
             </h3>
             <p className="text-xs text-ink-muted">
-              Slot yang sudah dipesan otomatis ditandai tidak tersedia.
+              Slot aktif yang tampil di formulir pemesanan mentee tersinkronisasi langsung dengan server.
             </p>
           </div>
           <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">
-            {slots.length} Slot
+            {activeSlotsCount} Slot Aktif
           </span>
         </div>
 
-        {slots.length === 0 ? (
+        {loadingSlots ? (
+          <div className="flex items-center justify-center gap-2 py-10 text-xs font-semibold text-ink-muted">
+            <Loader2 className="size-4 animate-spin text-primary" />
+            <span>Memuat jadwal dari server...</span>
+          </div>
+        ) : slots.length === 0 ? (
           <div className="rounded-xl border border-dashed border-line bg-canvas p-8 text-center text-xs text-ink-muted">
             Belum ada slot jadwal ketersediaan. Tambahkan slot di sebelah kiri agar mentee bisa melihat waktu kosongmu.
           </div>
@@ -381,6 +460,7 @@ export default function AvailabilityManager({
           <div className="divide-y divide-line">
             {slots.map((slot) => {
               const booked = isSlotBooked(slot);
+              const past = isSlotPast(slot);
               return (
                 <div
                   key={slot.id}
@@ -394,12 +474,18 @@ export default function AvailabilityManager({
                       </span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                          booked
-                            ? "bg-danger-tint text-danger border border-danger-soft"
-                            : "bg-success-soft text-success border border-success/20"
+                          past
+                            ? "bg-canvas text-ink-muted border border-line"
+                            : booked
+                              ? "bg-danger-tint text-danger border border-danger-soft"
+                              : "bg-success-soft text-success border border-success/20"
                         }`}
                       >
-                        {booked ? "Tidak Tersedia (Terpakai)" : "Tersedia"}
+                        {past
+                          ? "Sudah Lewat"
+                          : booked
+                            ? "Tidak Tersedia (Terpakai)"
+                            : "Tersedia"}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5 text-xs text-ink-secondary">
@@ -422,7 +508,7 @@ export default function AvailabilityManager({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      disabled={booked}
+                      disabled={booked || saving || deletingId === slot.id}
                       onClick={() => handleEdit(slot)}
                       className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-secondary hover:border-primary hover:text-primary disabled:opacity-40"
                     >
@@ -431,11 +517,15 @@ export default function AvailabilityManager({
                     </button>
                     <button
                       type="button"
-                      disabled={booked}
-                      onClick={() => handleDelete(slot.id)}
+                      disabled={booked || saving || deletingId === slot.id}
+                      onClick={() => void handleDelete(slot.id)}
                       className="inline-flex items-center gap-1 rounded-lg border border-danger-soft bg-danger-tint px-2.5 py-1.5 text-xs font-bold text-danger hover:bg-danger-soft disabled:opacity-40"
                     >
-                      <Trash2 className="size-3.5" />
+                      {deletingId === slot.id ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="size-3.5" />
+                      )}
                       <span>Hapus</span>
                     </button>
                   </div>

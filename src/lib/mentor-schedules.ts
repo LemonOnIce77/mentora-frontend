@@ -156,15 +156,12 @@ export function saveStoredAvailabilitySlots(slots: AvailabilitySlot[]) {
   localStorage.setItem(AVAILABILITY_STORAGE_KEY, JSON.stringify(slots));
 }
 
-export function getMentorAvailabilitySlots(mentorId: number, mentorName?: string): AvailabilitySlot[] {
+export function getMentorAvailabilitySlots(mentorId: number): AvailabilitySlot[] {
   const customAll = loadStoredAvailabilitySlots();
   const customForMentor = customAll.filter((s) => Number(s.mentorId) === Number(mentorId));
-  if (customForMentor.length > 0) {
-    return customForMentor.sort((a, b) =>
-      `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
-    );
-  }
-  return generateDefaultAvailabilitySlots(mentorId, mentorName);
+  return customForMentor.sort((a, b) =>
+    `${a.tanggal} ${a.jamMulai}`.localeCompare(`${b.tanggal} ${b.jamMulai}`),
+  );
 }
 
 export function loadStoredBookedSessions(): BookedSessionRecord[] {

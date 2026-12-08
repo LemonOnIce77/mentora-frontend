@@ -186,7 +186,7 @@ export default function DashboardNavigation({
             </span>
           )}
 
-          {!isAdmin && (
+          {verified && (
             <span
               className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-3 py-1.5 text-xs font-bold text-primary shadow-2xs sm:px-4 sm:py-2"
             >
