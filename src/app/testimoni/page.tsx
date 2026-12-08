@@ -119,7 +119,7 @@ function Stars({ value, large = false }: { value: number; large?: boolean }) {
       {[0, 1, 2, 3, 4].map(index => (
         <span key={index} className={`relative block ${large ? 'size-5' : 'size-4'}`}>
           <Star aria-hidden="true" className="size-full fill-line text-line" />
-          <Star aria-hidden="true" className="absolute inset-0 size-full fill-warning-highlight text-warning-stroke" style={{ clipPath: `inset(0 ${100 - Math.max(0, Math.min(1, value - index)) * 100}% 0 0)` }} />
+          <Star aria-hidden="true" className="absolute inset-0 size-full fill-primary text-primary" style={{ clipPath: `inset(0 ${100 - Math.max(0, Math.min(1, value - index)) * 100}% 0 0)` }} />
         </span>
       ))}
     </span>
@@ -241,7 +241,7 @@ export default function TestimoniPage() {
                           <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary">{item.nama.split(' ').slice(0, 2).map(word => word[0]).join('')}</span>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><strong className="text-sm text-ink">{item.nama}</strong>
-                              {item.sesiTerverifikasi && <span className="inline-flex items-center gap-1 rounded-full bg-success-tint px-2 py-0.5 text-[11px] font-semibold text-success"><BadgeCheck aria-hidden="true" className="size-3.5" />Sesi terverifikasi</span>}
+                              {item.sesiTerverifikasi && <span className="inline-flex items-center gap-1 rounded-full bg-primary-tint border border-primary-border px-2 py-0.5 text-[11px] font-semibold text-primary"><BadgeCheck aria-hidden="true" className="size-3.5" />Sesi terverifikasi</span>}
                             </div>
                             <p className="mt-1 text-xs text-ink-muted">{item.peran} · {item.kampus}</p>
                           </div>

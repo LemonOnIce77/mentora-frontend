@@ -259,7 +259,7 @@ export default function ProfilePage() {
               <span
                 className={`text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-0.5 rounded-full ${
                   statusMentor === "APPROVED"
-                    ? "bg-success-tint text-success border border-success-soft"
+                    ? "bg-primary-soft text-primary border border-primary-border"
                     : "bg-canvas text-ink-secondary border border-line"
                 }`}
               >

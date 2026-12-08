@@ -478,7 +478,7 @@ export default function AvailabilityManager({
                             ? "bg-canvas text-ink-muted border border-line"
                             : booked
                               ? "bg-danger-tint text-danger border border-danger-soft"
-                              : "bg-success-soft text-success border border-success/20"
+                              : "bg-primary-soft text-primary border border-primary-border"
                         }`}
                       >
                         {past

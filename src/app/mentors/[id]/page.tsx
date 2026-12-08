@@ -270,16 +270,16 @@ export default function MentorDetailPage() {
                 )}
 
                 <div className="pb-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success-tint text-success border border-success-soft text-xs font-bold shadow-2xs">
-                    <ShieldCheck className="w-4 h-4 text-success" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-soft text-primary border border-primary-border text-xs font-bold shadow-2xs">
+                    <ShieldCheck className="w-4 h-4 text-primary" />
                     <span>Mentor Terverifikasi</span>
                   </span>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pb-2">
-                <div className="px-3.5 py-2 rounded-2xl bg-warning-tint border border-warning-border/60 text-warning text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
-                  <Star className="w-4 h-4 fill-warning-highlight text-warning-stroke" />
+                <div className="px-3.5 py-2 rounded-2xl bg-canvas border border-line text-ink text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
+                  <Star className="w-4 h-4 fill-primary text-primary" />
                   <span>
                     {mentor.reviewCount && mentor.reviewCount > 0
                       ? `${(mentor.averageRating || 0).toFixed(1)} (${mentor.reviewCount} ulasan)`
@@ -287,10 +287,10 @@ export default function MentorDetailPage() {
                   </span>
                 </div>
                 <div className="px-3.5 py-2 rounded-2xl bg-canvas border border-line text-ink-secondary text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
-                  <CheckCircle2 className="w-4 h-4 text-success" />
+                  <CheckCircle2 className="w-4 h-4 text-primary" />
                   <span>{mentor.completedSessionsCount || 0} Sesi Selesai</span>
                 </div>
-                <div className="px-3.5 py-2 rounded-2xl bg-primary-soft border border-primary/25 text-primary text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
+                <div className="px-3.5 py-2 rounded-2xl bg-primary-soft border border-primary-border text-primary text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
                   <Award className="w-4 h-4 text-primary" />
                   <span>{mentor.totalPoin || 0} EduPoints</span>
                 </div>
@@ -304,7 +304,7 @@ export default function MentorDetailPage() {
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
                     {mentor.namaLengkap}
                   </h1>
-                  <CheckCircle2 className="w-5 h-5 fill-success text-white shrink-0" />
+                  <CheckCircle2 className="w-5 h-5 fill-primary text-white shrink-0" />
                 </div>
 
                 {mentor.namaPanggilan && (
@@ -456,7 +456,7 @@ export default function MentorDetailPage() {
                           <p className="text-sm font-extrabold text-ink">
                             {cert.skillFocus}
                           </p>
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-tint border border-success-soft px-2 py-0.5 text-[10px] font-bold text-success">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft border border-primary-border px-2 py-0.5 text-[10px] font-bold text-primary">
                             <ShieldCheck className="w-3 h-3" />
                             <span>Resmi</span>
                           </span>
@@ -496,7 +496,7 @@ export default function MentorDetailPage() {
             <div className="pt-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider flex items-center gap-2">
-                  <Star className="w-4 h-4 fill-warning-highlight text-warning-stroke" />
+                  <Star className="w-4 h-4 fill-primary text-primary" />
                   <span>Ulasan &amp; Rating dari Mentee</span>
                 </h2>
                 {mentor.reviewCount && mentor.reviewCount > 0 ? (
@@ -528,7 +528,7 @@ export default function MentorDetailPage() {
                               key={star}
                               className={`w-3.5 h-3.5 ${
                                 star <= rev.rating
-                                  ? 'fill-warning-highlight text-warning-stroke'
+                                  ? 'fill-primary text-primary'
                                   : 'text-line'
                               }`}
                             />

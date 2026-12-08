@@ -33,11 +33,11 @@ const STATUS_STYLE: Record<
 > = {
   pending: {
     label: "Menunggu tinjauan",
-    badgeClass: "border-warning-soft bg-warning-tint text-warning-accent",
+    badgeClass: "border-line-strong bg-canvas text-ink-secondary",
   },
   approved: {
     label: "Disetujui",
-    badgeClass: "border-success/25 bg-success-soft text-success",
+    badgeClass: "border-primary-border bg-primary-soft text-primary",
   },
   rejected: {
     label: "Ditolak",
@@ -292,7 +292,7 @@ export default function VerificationTab({
                           <button
                             type="button"
                             onClick={() => onApprove(s)}
-                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-xs font-bold text-white transition-colors hover:bg-success-hover"
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
                           >
                             <Check aria-hidden="true" className="size-4" strokeWidth={2.5} />
                             <span>Setujui menjadi mentor</span>
@@ -302,7 +302,7 @@ export default function VerificationTab({
                     )}
 
                     {s.status === "approved" && (
-                      <p className="inline-flex items-center gap-2 text-xs font-semibold text-success">
+                      <p className="inline-flex items-center gap-2 text-xs font-semibold text-primary">
                         <CheckCircle2 aria-hidden="true" className="size-4" />
                         <span>Pengajuan disetujui dan akun mentor aktif.</span>
                       </p>

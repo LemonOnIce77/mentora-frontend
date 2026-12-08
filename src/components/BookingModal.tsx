@@ -508,7 +508,7 @@ export default function BookingModal({
                   Permintaan sesi belajar bersama{" "}
                   <strong className="text-ink">{mentor.namaLengkap}</strong> telah dikirim untuk
                   materi <strong className="text-primary">{selectedSkill}</strong>. Status saat ini{" "}
-                  <strong className="font-semibold text-warning-accent">
+                  <strong className="font-semibold text-ink">
                     Menunggu Persetujuan Mentor
                   </strong>
                   .
@@ -602,7 +602,7 @@ export default function BookingModal({
                     <Calendar className="size-3.5 text-primary" />
                     <span>Jadwal Kosong Mentor (Pilih Slot Tersedia)</span>
                   </label>
-                  <span className="text-[11px] font-semibold text-success">
+                  <span className="text-[11px] font-semibold text-primary">
                     {availableCount} slot tersedia
                   </span>
                 </div>
@@ -632,14 +632,14 @@ export default function BookingModal({
                               {shortDateFormatter.format(dateObj)}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                                 slot.status === "available"
-                                  ? "bg-success-soft text-success"
+                                  ? "border-primary-border bg-primary-soft text-primary"
                                   : slot.status === "booked"
-                                    ? "bg-danger-tint text-danger"
+                                    ? "border-danger-soft bg-danger-tint text-danger"
                                     : slot.status === "mentee_conflict"
-                                      ? "bg-warning-tint text-warning-accent"
-                                      : "bg-canvas text-ink-muted"
+                                      ? "border-line-strong bg-canvas text-ink-secondary"
+                                      : "border-line bg-canvas text-ink-muted"
                               }`}
                             >
                               {slot.status === "available"

@@ -92,14 +92,14 @@ export default function OverviewTab({
     {
       label: "Menunggu tinjauan",
       count: pendingSubmissions.length,
-      barClass: "bg-warning-accent",
-      textClass: "text-warning-accent",
+      barClass: "bg-primary",
+      textClass: "text-primary",
     },
     {
       label: "Disetujui menjadi mentor",
       count: approvedSubmissions.length,
-      barClass: "bg-success",
-      textClass: "text-success",
+      barClass: "bg-ink-secondary",
+      textClass: "text-ink-secondary",
     },
     {
       label: "Ditolak",
@@ -127,7 +127,7 @@ export default function OverviewTab({
               <div className="mt-2 flex items-baseline justify-between gap-2">
                 <span
                   className={`text-2xl font-extrabold tracking-tight tabular-nums ${
-                    item.highlight ? "text-warning-accent" : "text-ink"
+                    item.highlight ? "text-primary" : "text-ink"
                   }`}
                 >
                   {item.value}
@@ -236,7 +236,7 @@ export default function OverviewTab({
                       <button
                         type="button"
                         onClick={() => onApprove(sub)}
-                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-success px-3.5 text-xs font-bold text-white transition-colors hover:bg-success-hover"
+                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
                       >
                         <Check aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
                         <span>Setujui</span>
@@ -257,7 +257,7 @@ export default function OverviewTab({
               <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
                 <CheckCircle2
                   aria-hidden="true"
-                  className="size-8 text-success"
+                  className="size-8 text-primary"
                 />
                 <p className="mt-2.5 text-sm font-bold text-ink">
                   Tidak ada pengajuan mentor yang menunggu

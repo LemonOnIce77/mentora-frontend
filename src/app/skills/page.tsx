@@ -623,10 +623,10 @@ export default function SkillManagementPage() {
                     key={r.id}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                       r.status === 'APPROVED'
-                        ? 'border-success-soft bg-success-tint text-success'
+                        ? 'border-primary-border bg-primary-soft text-primary'
                         : r.status === 'REJECTED'
                           ? 'border-danger-soft bg-danger-tint text-danger'
-                          : 'border-warning-soft bg-warning-tint text-warning-accent'
+                          : 'border-line bg-canvas text-ink-secondary'
                     }`}
                   >
                     <Clock className="w-3 h-3" />

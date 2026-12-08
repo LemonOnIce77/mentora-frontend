@@ -102,7 +102,7 @@ export default function ShopeeLocationModal({
         }
       }
     }
-    return results.slice(0, 10);
+    return results.slice(0, 30);
   }, [searchQuery]);
 
   if (!isOpen) return null;
@@ -432,7 +432,7 @@ export default function ShopeeLocationModal({
                           }}
                           className="flex flex-1 items-center justify-between text-left text-xs font-semibold text-ink"
                         >
-                          <span>Kota {cityObj.city}</span>
+                          <span>{cityObj.city}</span>
                           <span className="text-[11px] font-medium text-ink-muted">
                             {cityObj.areas.length} area kampus
                           </span>
@@ -449,9 +449,9 @@ export default function ShopeeLocationModal({
                               source: "manual",
                             })
                           }
-                          className="rounded-lg border border-primary/30 bg-primary-tint px-2.5 py-1 text-[11px] font-bold text-primary transition hover:bg-primary hover:text-white"
+                          className="rounded-lg border border-primary-border bg-primary-tint px-2.5 py-1 text-[11px] font-bold text-primary transition hover:bg-primary hover:text-white"
                         >
-                          Pilih Kota
+                          Pilih Wilayah
                         </button>
                       </div>
                     ))}

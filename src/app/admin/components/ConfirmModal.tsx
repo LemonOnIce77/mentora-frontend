@@ -64,7 +64,7 @@ export default function ConfirmModal({
           <span
             className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
               approve
-                ? "bg-success-soft text-success"
+                ? "bg-primary-soft text-primary"
                 : "bg-danger-tint text-danger"
             }`}
           >
@@ -178,7 +178,7 @@ export default function ConfirmModal({
               onClick={() => onConfirm(reason)}
               className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold text-white transition-colors disabled:opacity-70 ${
                 approve
-                  ? "bg-success hover:bg-success-hover"
+                  ? "bg-primary hover:bg-primary-hover"
                   : "bg-danger hover:bg-danger-hover"
               }`}
             >

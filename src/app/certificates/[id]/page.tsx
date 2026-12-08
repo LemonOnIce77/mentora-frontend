@@ -242,18 +242,18 @@ export default function CertificateViewPage() {
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2 text-xs font-bold text-ink-secondary">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-3.5 py-1.5">
-                <CheckCircle2 className="size-4 text-success" />
+                <CheckCircle2 className="size-4 text-primary" />
                 <span>{cert.totalSessionsCompleted} Sesi Mentoring Selesai</span>
               </span>
               {cert.reviewCount > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-warning-border/60 bg-warning-tint px-3.5 py-1.5 text-warning">
-                  <Star className="size-4 fill-warning-highlight text-warning-stroke" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-3.5 py-1.5 text-ink">
+                  <Star className="size-4 fill-primary text-primary" />
                   <span>
                     Rating {cert.averageRating.toFixed(1)}/5 ({cert.reviewCount} ulasan mentee)
                   </span>
                 </span>
               )}
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-3.5 py-1.5 text-primary">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-border bg-primary-soft px-3.5 py-1.5 text-primary">
                 <ShieldCheck className="size-4" />
                 <span>Status: {isApproved ? "Sah & Terverifikasi" : cert.status}</span>
               </span>

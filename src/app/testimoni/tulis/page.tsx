@@ -150,8 +150,8 @@ export default function TulisUlasanPage() {
                       <Star
                         className={`w-9 h-9 transition-colors ${
                           star <= rating
-                            ? 'fill-warning-highlight text-warning-stroke'
-                            : 'text-line hover:text-warning-border'
+                            ? 'fill-primary text-primary'
+                            : 'text-line hover:text-primary-border'
                         }`}
                       />
 
@@ -161,7 +161,7 @@ export default function TulisUlasanPage() {
 
                 </div>
 
-                <p className={`text-xs font-semibold ${rating === 0 ? 'text-ink-muted' : 'text-warning'}`}>
+                <p className={`text-xs font-semibold ${rating === 0 ? 'text-ink-muted' : 'text-primary'}`}>
                   {rating === 0
                     ? 'Belum ada rating dipilih'
                     : `${rating} dari 5 bintang`}

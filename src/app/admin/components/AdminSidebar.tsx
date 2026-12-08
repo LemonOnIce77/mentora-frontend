@@ -228,7 +228,7 @@ export default function AdminSidebar({
                         className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
                           active
                             ? "bg-primary text-white"
-                            : "bg-warning-soft text-warning-accent"
+                            : "bg-primary-soft text-primary"
                         }`}
                       >
                         {count}
@@ -238,7 +238,7 @@ export default function AdminSidebar({
                     {isIconOnly && count > 0 && (
                       <span
                         aria-hidden="true"
-                        className="absolute top-1.5 right-1.5 flex size-2 rounded-full bg-warning-accent"
+                        className="absolute top-1.5 right-1.5 flex size-2 rounded-full bg-primary"
                       />
                     )}
                   </button>

@@ -253,8 +253,8 @@ export default function MentorApplyPage() {
 
         {/* Status Section: APPROVED */}
         {user?.statusMentor === "APPROVED" && (
-          <div className="bg-surface rounded-3xl p-8 border border-success-soft shadow-soft-card text-center max-w-2xl mx-auto space-y-4">
-            <div className="w-16 h-16 rounded-full bg-success-tint text-success flex items-center justify-center mx-auto shadow-sm">
+          <div className="bg-surface rounded-3xl p-8 border border-primary-border shadow-soft-card text-center max-w-2xl mx-auto space-y-4">
+            <div className="w-16 h-16 rounded-full bg-primary-soft text-primary flex items-center justify-center mx-auto">
               <ShieldCheck className="w-8 h-8" />
             </div>
             <h2 className="text-xl font-bold text-ink">
@@ -285,8 +285,8 @@ export default function MentorApplyPage() {
 
         {/* Status Section: PENDING */}
         {user?.statusMentor === "PENDING" && (
-          <div className="bg-surface rounded-3xl p-8 border border-warning-soft shadow-soft-card text-center max-w-2xl mx-auto space-y-4">
-            <div className="w-16 h-16 rounded-full bg-warning-soft text-warning flex items-center justify-center mx-auto">
+          <div className="bg-surface rounded-3xl p-8 border border-line shadow-soft-card text-center max-w-2xl mx-auto space-y-4">
+            <div className="w-16 h-16 rounded-full bg-primary-soft text-primary flex items-center justify-center mx-auto">
               <Clock className="w-8 h-8" />
             </div>
             <h2 className="text-xl font-bold text-ink">
@@ -298,8 +298,8 @@ export default function MentorApplyPage() {
               secara otomatis.
             </p>
             {dokumenNama && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-warning-tint border border-warning-soft text-xs font-medium text-warning">
-                <FileText className="w-4 h-4 text-warning" />
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-canvas border border-line text-xs font-medium text-ink-secondary">
+                <FileText className="w-4 h-4 text-primary" />
                 <span>Berkas Kredensial: {dokumenNama}</span>
               </div>
             )}

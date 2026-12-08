@@ -137,7 +137,7 @@ export default function MentorsListPage() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-success-tint text-success border border-success-soft text-xs font-bold">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-primary-tint text-primary border border-primary-border text-xs font-bold">
               <UserCheck className="w-3.5 h-3.5" />
               <span>Mentor Tervalidasi</span>
             </div>
@@ -200,7 +200,7 @@ export default function MentorsListPage() {
                           {mentor.namaLengkap}
                         </h2>
                         <span title="Terverifikasi">
-                          <CheckCircle2 className="w-4 h-4 fill-success text-white shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 fill-primary text-white shrink-0" />
                         </span>
                       </div>
                       <p className="text-xs text-ink-muted font-medium flex items-center gap-1 mt-0.5 truncate">

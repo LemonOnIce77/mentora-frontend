@@ -80,7 +80,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
     }
     if (r === "mentor") {
       return (
-        <span className="inline-flex items-center whitespace-nowrap rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
+        <span className="inline-flex items-center whitespace-nowrap rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
           Mentor
         </span>
       );
@@ -121,7 +121,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
             disabled={savingId === acc.id}
             onClick={() => void commitEditCoin(acc.id)}
             aria-label={`Simpan EduPoints ${acc.namaLengkap}`}
-            className="grid size-9 shrink-0 place-items-center rounded-lg bg-success text-white transition-colors hover:bg-success-hover disabled:opacity-60"
+            className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
           >
             <Check aria-hidden="true" className="size-4" />
           </button>
@@ -170,7 +170,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
         </div>
         <div className="p-4">
           <p className="text-xs font-semibold text-ink-muted">Sedang login</p>
-          <p className="mt-1 text-xl font-extrabold text-success tabular-nums">
+          <p className="mt-1 text-xl font-extrabold text-primary tabular-nums">
             {onlineCount}
           </p>
           <p className="mt-0.5 text-xs text-ink-secondary">Sesi aktif tercatat</p>
@@ -225,13 +225,13 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
             onClick={() => setOnlyOnline((v) => !v)}
             className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors ${
               onlyOnline
-                ? "border-success bg-success-soft text-success"
+                ? "border-primary bg-primary-soft text-primary"
                 : "border-line-strong bg-surface text-ink-secondary hover:bg-canvas hover:text-ink"
             }`}
           >
             <span
               aria-hidden="true"
-              className="size-2 rounded-full bg-success"
+              className="size-2 rounded-full bg-primary"
             />
             <span>Hanya sedang login ({onlineCount})</span>
           </button>
@@ -288,14 +288,14 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                   acc.isLoggedIn
-                    ? "border-success/25 bg-success-tint text-success"
+                    ? "border-primary-border bg-primary-soft text-primary"
                     : "border-line bg-canvas text-ink-muted"
                 }`}
               >
                 <span
                   aria-hidden="true"
                   className={`size-1.5 rounded-full ${
-                    acc.isLoggedIn ? "bg-success" : "bg-ink-muted"
+                    acc.isLoggedIn ? "bg-primary" : "bg-ink-muted"
                   }`}
                 />
                 {acc.isLoggedIn ? "Aktif" : acc.lastActive}
@@ -357,14 +357,14 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
                     <span
                       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                         acc.isLoggedIn
-                          ? "border-success/25 bg-success-tint text-success"
+                          ? "border-primary-border bg-primary-soft text-primary"
                           : "border-line bg-canvas text-ink-muted"
                       }`}
                     >
                       <span
                         aria-hidden="true"
                         className={`size-1.5 shrink-0 rounded-full ${
-                          acc.isLoggedIn ? "bg-success" : "bg-ink-muted"
+                          acc.isLoggedIn ? "bg-primary" : "bg-ink-muted"
                         }`}
                       />
                       {acc.isLoggedIn ? "Sedang login" : "Offline"}

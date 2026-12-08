@@ -238,7 +238,7 @@ export default function SkillsTab({
       {/* Katalog Skill Terdaftar */}
       <div className="space-y-4">
         {pendingRequests.length > 0 && onReviewSkillRequest && (
-          <section className="rounded-xl border border-warning-soft bg-warning-tint p-4 space-y-3">
+          <section className="rounded-xl border border-primary-border bg-primary-tint p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold text-ink">

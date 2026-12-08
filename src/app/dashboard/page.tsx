@@ -1775,7 +1775,7 @@ export default function DashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => handleUpdateSessionStatus(session.id, "CONFIRMED")}
-                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-success px-3.5 py-1 text-xs font-bold text-white shadow-2xs hover:bg-success/90 transition-colors"
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 py-1 text-xs font-bold text-white shadow-2xs hover:bg-primary-hover transition-colors"
                               >
                                 <Check className="size-3.5" aria-hidden="true" />
                                 <span>Terima sesi</span>
@@ -1815,12 +1815,12 @@ export default function DashboardPage() {
                                 onClick={() => setRatingTargetSession(session)}
                                 className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 py-1 text-xs font-bold text-white shadow-2xs hover:bg-primary-accent transition-colors"
                               >
-                                <Star className="size-3.5 fill-warning-highlight text-warning-highlight" />
+                                <Star className="size-3.5 fill-white text-white" />
                                 <span>Beri Rating Mentor</span>
                               </button>
                             ) : (
-                              <span className="inline-flex min-h-9 items-center gap-1 rounded-full border border-warning-border/60 bg-warning-tint px-3 text-xs font-bold text-warning">
-                                <Star className="size-3.5 fill-warning-highlight text-warning-stroke" />
+                              <span className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line bg-canvas px-3 text-xs font-bold text-ink">
+                                <Star className="size-3.5 fill-primary text-primary" />
                                 <span>Dinilai {session.review.rating}/5</span>
                               </span>
                             ))}
@@ -2017,9 +2017,9 @@ export default function DashboardPage() {
                     </div>
 
                     {(user.role !== "Mentor" || user.statusMentor !== "APPROVED") && (
-                      <div className="rounded-2xl border border-warning-soft bg-warning-tint p-4 space-y-2.5">
+                      <div className="rounded-2xl border border-primary-border bg-primary-tint p-4 space-y-2.5">
                         <p className="text-xs font-bold text-ink flex items-center gap-1.5">
-                          <ShieldCheck className="size-4 text-warning-accent" />
+                          <ShieldCheck className="size-4 text-primary" />
                           <span>Status Akun: Mentee (Belum Menjadi Mentor)</span>
                         </p>
                         <p className="text-xs leading-relaxed text-ink-secondary">
@@ -2265,7 +2265,7 @@ export default function DashboardPage() {
                         className="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-accent/20 disabled:bg-surface/60 disabled:text-ink-secondary"
                       />
                       {profileForm.latitude && profileForm.longitude && (
-                        <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold tabular-nums text-success">
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold tabular-nums text-primary">
                           <Check className="size-3.5" aria-hidden="true" />
                           <span>
                             Koordinat terkunci: {profileForm.latitude},{" "}
@@ -2360,7 +2360,7 @@ export default function DashboardPage() {
                     <Frame>
                       <FramePanel className="flex flex-col gap-5">
                         <div className="flex items-start gap-3.5">
-                          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-success-soft text-success">
+                          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
                             <Check className="size-5" aria-hidden="true" />
                           </div>
                           <div>
@@ -2498,7 +2498,7 @@ export default function DashboardPage() {
                                         key={skillName}
                                         className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 transition ${
                                           approvedCert
-                                            ? "border-success-soft bg-success-tint/30"
+                                            ? "border-primary-border bg-primary-tint"
                                             : "border-line bg-canvas"
                                         }`}
                                       >
@@ -2527,8 +2527,8 @@ export default function DashboardPage() {
                                                 </strong>
                                               </span>
                                               {prog && prog.reviewCount > 0 && (
-                                                <span className="inline-flex items-center gap-0.5 font-bold text-warning">
-                                                  <Star className="size-3 fill-warning-highlight text-warning-stroke" />
+                                                <span className="inline-flex items-center gap-0.5 font-bold text-ink">
+                                                  <Star className="size-3 fill-primary text-primary" />
                                                   {prog.averageRating.toFixed(1)}
                                                 </span>
                                               )}
@@ -2567,7 +2567,7 @@ export default function DashboardPage() {
                                               <span>Lihat &amp; Unduh PDF</span>
                                             </Link>
                                           ) : pendingCert ? (
-                                            <p className="rounded-xl border border-warning-soft bg-warning-tint px-3 py-2 text-center text-[11px] font-semibold text-warning-accent">
+                                            <p className="rounded-xl border border-line-strong bg-canvas px-3 py-2 text-center text-[11px] font-semibold text-ink-secondary">
                                               Menunggu penerbitan oleh Admin Mentora
                                             </p>
                                           ) : completedForSkill >= 1 ? (

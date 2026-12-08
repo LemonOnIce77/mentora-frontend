@@ -493,9 +493,9 @@ export default function MatchingPage() {
         </div>
 
         {missingSkills && (
-          <div className="rounded-2xl border border-warning-border/60 bg-warning-tint p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl border border-primary-border bg-primary-tint p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs text-ink-secondary">
-              <AlertCircle className="size-4 shrink-0 text-warning" />
+              <AlertCircle className="size-4 shrink-0 text-primary" />
               <span>
                 Lengkapi daftar keahlian di profilmu agar skor kecocokan pertukaran skill
                 dengan mentee dan mentor lain lebih akurat.
@@ -503,7 +503,7 @@ export default function MatchingPage() {
             </div>
             <Link
               href="/dashboard?tab=skills"
-              className="inline-flex shrink-0 items-center justify-center rounded-xl border border-warning-border bg-surface px-4 py-2 text-xs font-bold text-warning transition hover:bg-warning-soft/60 shadow-2xs"
+              className="inline-flex shrink-0 items-center justify-center rounded-xl border border-primary-border bg-surface px-4 py-2 text-xs font-bold text-primary transition hover:bg-primary-soft shadow-2xs"
             >
               Lengkapi Skill
             </Link>
@@ -545,7 +545,7 @@ export default function MatchingPage() {
                     </div>
                     {partner.isVerifiedMentor && (
                       <span title="Mentor terverifikasi">
-                        <CheckCircle2 className="h-5 w-5 shrink-0 fill-success text-white" />
+                        <CheckCircle2 className="h-5 w-5 shrink-0 fill-primary text-white" />
                       </span>
                     )}
                   </div>
@@ -559,13 +559,7 @@ export default function MatchingPage() {
                     <span className="rounded-full border border-primary-border bg-primary-soft px-3 py-1 text-xs font-extrabold text-primary">
                       {partner.matchScore}% Match
                     </span>
-                    <span
-                      className={
-                        partner.isVerifiedMentor
-                          ? 'rounded-full border border-success-soft bg-success-tint px-3 py-1 text-xs font-bold text-success'
-                          : 'rounded-full border border-line bg-canvas px-3 py-1 text-xs font-bold text-ink-secondary'
-                      }
-                    >
+                    <span className="rounded-full border border-line bg-canvas px-3 py-1 text-xs font-bold text-ink-secondary">
                       {partner.isVerifiedMentor ? 'Mentor Terverifikasi' : 'Mentee'}
                     </span>
                     {partner.distanceKm !== undefined && (

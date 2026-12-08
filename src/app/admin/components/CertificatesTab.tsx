@@ -108,7 +108,7 @@ export default function CertificatesTab({
           <p className="text-xs font-semibold text-ink-muted">
             Menunggu persetujuan
           </p>
-          <p className="mt-1 text-xl font-extrabold text-warning-accent tabular-nums">
+          <p className="mt-1 text-xl font-extrabold text-ink tabular-nums">
             {pendingCount}
           </p>
         </div>
@@ -116,7 +116,7 @@ export default function CertificatesTab({
           <p className="text-xs font-semibold text-ink-muted">
             Sertifikat terbit
           </p>
-          <p className="mt-1 text-xl font-extrabold text-success tabular-nums">
+          <p className="mt-1 text-xl font-extrabold text-primary tabular-nums">
             {approvedCount}
           </p>
         </div>
@@ -199,9 +199,9 @@ export default function CertificatesTab({
                     <span
                       className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                         cert.status === "PENDING"
-                          ? "border-warning-soft bg-warning-tint text-warning-accent"
+                          ? "border-line-strong bg-canvas text-ink-secondary"
                           : cert.status === "APPROVED"
-                            ? "border-success/25 bg-success-soft text-success"
+                            ? "border-primary-border bg-primary-soft text-primary"
                             : "border-danger-soft bg-danger-tint text-danger"
                       }`}
                     >
@@ -239,7 +239,7 @@ export default function CertificatesTab({
                   </p>
 
                   {cert.certificateNumber && (
-                    <p className="inline-flex items-center gap-1.5 rounded-lg border border-success/25 bg-success-tint px-3 py-1 text-xs font-semibold text-success tabular-nums">
+                    <p className="inline-flex items-center gap-1.5 rounded-lg border border-primary-border bg-primary-tint px-3 py-1 text-xs font-semibold text-primary tabular-nums">
                       <Award aria-hidden="true" className="size-3.5" />
                       <span>No. sertifikat: {cert.certificateNumber}</span>
                     </p>
@@ -259,7 +259,7 @@ export default function CertificatesTab({
                         type="button"
                         disabled={busyId === cert.id}
                         onClick={() => void handleApprove(cert.id)}
-                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-xs font-bold text-white transition-colors hover:bg-success-hover disabled:opacity-60"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
                       >
                         <CheckCircle2 aria-hidden="true" className="size-4" />
                         <span>Setujui &amp; terbitkan</span>

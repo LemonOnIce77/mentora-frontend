@@ -3,6 +3,7 @@
 import { Component, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Map, MapMarker, MarkerContent } from "@/components/ui/map";
+import { INDONESIA_LOCATIONS } from "@/lib/community-mentors";
 
 export type MapPartner = {
   id: string;
@@ -15,18 +16,11 @@ export type MapPartner = {
   distanceKm?: number;
 };
 
-// Public city centres. A marker represents an area, never a partner's exact private GPS position.
-const cities = [
-  { name: "Bandung", point: [107.6098, -6.9175] },
-  { name: "Depok", point: [106.8186, -6.4025] },
-  { name: "Jakarta", point: [106.8272, -6.1754] },
-  { name: "Surabaya", point: [112.7508, -7.2575] },
-  { name: "Yogyakarta", point: [110.3695, -7.7956] },
-  { name: "Malang", point: [112.6326, -7.9666] },
-  { name: "Semarang", point: [110.4203, -6.9667] },
-  { name: "Surakarta", point: [110.8282, -7.5755] },
-  { name: "Medan", point: [98.6722, 3.5952] },
-];
+// Public city centres derived from national Indonesia locations so markers never reveal private GPS positions.
+const cities = INDONESIA_LOCATIONS.map((loc) => ({
+  name: loc.city,
+  point: [loc.lng, loc.lat] as [number, number],
+}));
 
 class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

@@ -168,11 +168,11 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                       {slot.mentorName}
                     </p>
                     {booking ? (
-                      <span className="shrink-0 rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-semibold text-warning-accent">
+                      <span className="shrink-0 rounded-full border border-line-strong bg-canvas px-2.5 py-0.5 text-xs font-semibold text-ink-secondary">
                         Terisi ({booking.menteeName || "Mentee"})
                       </span>
                     ) : (
-                      <span className="shrink-0 rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
+                      <span className="shrink-0 rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
                         Tersedia
                       </span>
                     )}
@@ -234,11 +234,11 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                         </td>
                         <td className="px-5 py-3.5">
                           {booking ? (
-                            <span className="inline-flex rounded-full border border-warning-soft bg-warning-tint px-2.5 py-0.5 text-xs font-semibold text-warning-accent">
+                            <span className="inline-flex rounded-full border border-line-strong bg-canvas px-2.5 py-0.5 text-xs font-semibold text-ink-secondary">
                               Terisi ({booking.menteeName || "Mentee"})
                             </span>
                           ) : (
-                            <span className="inline-flex rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
+                            <span className="inline-flex rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
                               Tersedia
                             </span>
                           )}
@@ -298,10 +298,10 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                   <span
                     className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                       ses.status === "PENDING"
-                        ? "border-warning-soft bg-warning-tint text-warning-accent"
+                        ? "border-line-strong bg-canvas text-ink-secondary"
                         : ses.status === "REJECTED"
                           ? "border-danger-soft bg-danger-tint text-danger"
-                          : "border-success/25 bg-success-soft text-success"
+                          : "border-primary-border bg-primary-soft text-primary"
                     }`}
                   >
                     {ses.status === "PENDING"
@@ -374,10 +374,10 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                         <span
                           className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                             ses.status === "PENDING"
-                              ? "border-warning-soft bg-warning-tint text-warning-accent"
+                              ? "border-line-strong bg-canvas text-ink-secondary"
                               : ses.status === "REJECTED"
                                 ? "border-danger-soft bg-danger-tint text-danger"
-                                : "border-success/25 bg-success-soft text-success"
+                                : "border-primary-border bg-primary-soft text-primary"
                           }`}
                         >
                           {ses.status === "PENDING"
