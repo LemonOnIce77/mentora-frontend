@@ -236,7 +236,7 @@ export default function ProfilePage() {
                 className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl object-cover border border-line shadow-xs"
               />
             ) : (
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl bg-primary text-white flex items-center justify-center font-bold text-2xl sm:text-3xl shadow-xs">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl bg-primary-soft text-primary border border-primary-soft flex items-center justify-center font-bold text-2xl sm:text-3xl shadow-2xs">
                 {(namaPanggilan || namaLengkap || "M").charAt(0)}
               </div>
             )}
@@ -277,7 +277,7 @@ export default function ProfilePage() {
 
         {/* Feedback Alert */}
         {successMsg && (
-          <div className="mb-6 p-4 rounded-2xl bg-success-tint border border-line text-ink-secondary text-xs font-semibold flex items-center gap-2">
+          <div className="mb-6 p-4 rounded-2xl bg-success-tint border border-success-soft text-success text-xs font-semibold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-success" />
             <span>{successMsg}</span>
           </div>

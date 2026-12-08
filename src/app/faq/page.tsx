@@ -270,8 +270,8 @@ export default function FAQPage() {
                     }}
                     className={`rounded-full border px-5 py-2.5 text-sm font-semibold transition-all duration-200 ${
                       active
-                        ? 'border-primary bg-primary text-white shadow-md shadow-primary-soft'
-                        : 'border-line bg-surface text-ink-secondary hover:border-primary-accent hover:text-primary'
+                        ? 'border-primary bg-primary text-white shadow-xs'
+                        : 'border-line bg-surface text-ink-secondary hover:border-primary hover:text-primary'
                     }`}
                   >
                     {category}
@@ -321,8 +321,8 @@ export default function FAQPage() {
                             key={item.question}
                             className={`overflow-hidden rounded-2xl border bg-surface transition-all duration-200 ${
                               isOpen
-                                ? 'border-primary-soft shadow-md shadow-primary-tint'
-                                : 'border-line shadow-sm hover:border-primary-soft'
+                                ? 'border-primary/40 shadow-soft-card'
+                                : 'border-line shadow-2xs hover:border-primary-soft'
                             }`}
                           >
                             <button
@@ -408,7 +408,7 @@ export default function FAQPage() {
 
             <Link
               href="/bantuan"
-              className="inline-flex shrink-0 items-center justify-center gap-3 rounded-xl action-primary px-7 py-4 font-bold shadow-lg transition-all duration-200 hover:-translate-y-1"
+              className="inline-flex shrink-0 items-center justify-center gap-3 rounded-xl action-primary px-7 py-4 font-bold shadow-xs transition-all duration-200 hover:-translate-y-0.5"
             >
               <ExternalLink size={20} />
               Pusat Bantuan

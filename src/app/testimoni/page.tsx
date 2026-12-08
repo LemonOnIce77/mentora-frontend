@@ -119,7 +119,7 @@ function Stars({ value, large = false }: { value: number; large?: boolean }) {
       {[0, 1, 2, 3, 4].map(index => (
         <span key={index} className={`relative block ${large ? 'size-5' : 'size-4'}`}>
           <Star aria-hidden="true" className="size-full fill-line text-line" />
-          <Star aria-hidden="true" className="absolute inset-0 size-full fill-primary text-primary" style={{ clipPath: `inset(0 ${100 - Math.max(0, Math.min(1, value - index)) * 100}% 0 0)` }} />
+          <Star aria-hidden="true" className="absolute inset-0 size-full fill-warning-highlight text-warning-stroke" style={{ clipPath: `inset(0 ${100 - Math.max(0, Math.min(1, value - index)) * 100}% 0 0)` }} />
         </span>
       ))}
     </span>
@@ -157,7 +157,7 @@ export default function TestimoniPage() {
       <main className="flex-1">
 
         {/* HEADER */}
-        <section className="py-16 sm:py-20 border-b border-line bg-primary-tint">
+        <section className="py-16 sm:py-20 border-b border-line bg-gradient-to-b from-primary-soft/45 to-canvas">
 
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-5">
 

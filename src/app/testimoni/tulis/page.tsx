@@ -59,7 +59,7 @@ export default function TulisUlasanPage() {
           </Link>
 
           {/* FORM CARD */}
-          <div className="bg-surface rounded-3xl border border-line shadow-sm overflow-hidden">
+          <div className="bg-surface rounded-3xl border border-line shadow-soft-card overflow-hidden">
 
             {/* HEADER */}
             <div className="p-6 sm:p-8 border-b border-line">
@@ -148,10 +148,10 @@ export default function TulisUlasanPage() {
                     >
 
                       <Star
-                        className={`w-9 h-9 ${
+                        className={`w-9 h-9 transition-colors ${
                           star <= rating
-                            ? 'fill-primary text-primary'
-                            : 'text-primary-accent'
+                            ? 'fill-warning-highlight text-warning-stroke'
+                            : 'text-line hover:text-warning-border'
                         }`}
                       />
 
@@ -161,7 +161,7 @@ export default function TulisUlasanPage() {
 
                 </div>
 
-                <p className="text-xs font-semibold text-primary">
+                <p className={`text-xs font-semibold ${rating === 0 ? 'text-ink-muted' : 'text-warning'}`}>
                   {rating === 0
                     ? 'Belum ada rating dipilih'
                     : `${rating} dari 5 bintang`}

@@ -30,17 +30,17 @@ export default function AdminCMSBar({ isEditing, isSaving, onToggleEdit, onSave,
   if (!isAdmin) return null;
 
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 bg-surface border border-subtle rounded-full shadow-2xl animate-in slide-in-from-bottom-5">
+    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 bg-surface border border-line-strong rounded-full shadow-cloud animate-in slide-in-from-bottom-5">
       <div className="flex items-center gap-2 mr-2">
-        <span className="flex h-2.5 w-2.5 rounded-full bg-primary-accent animate-pulse"></span>
-        <span className="text-xs font-extrabold text-black">Mode Admin ({pageName})</span>
+        <span aria-hidden="true" className="flex h-2.5 w-2.5 rounded-full bg-primary"></span>
+        <span className="text-xs font-extrabold text-ink">Mode Admin ({pageName})</span>
       </div>
       <div className="h-4 w-px bg-line"></div>
 
       {!isEditing ? (
         <button
           onClick={() => onToggleEdit(true)}
-          className="flex items-center gap-2 text-xs font-bold text-ink-secondary hover:text-black transition"
+          className="flex items-center gap-2 text-xs font-bold text-ink-secondary hover:text-ink transition"
         >
           <Edit3 className="w-4 h-4" /> Edit Konten
         </button>
@@ -48,7 +48,7 @@ export default function AdminCMSBar({ isEditing, isSaving, onToggleEdit, onSave,
         <div className="flex items-center gap-2">
           <button
             onClick={() => onToggleEdit(false)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas text-black hover:bg-line text-xs font-bold transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas text-ink hover:bg-line text-xs font-bold transition"
           >
             <X className="w-3.5 h-3.5" /> Batal
           </button>

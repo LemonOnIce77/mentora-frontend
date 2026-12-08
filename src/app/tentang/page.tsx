@@ -66,12 +66,12 @@ export default function TentangPage() {
               sizes="100vw"
               className="object-cover object-center"
             />
-            <div className="absolute inset-0 bg-white/40" />
+            <div className="absolute inset-0 bg-surface/40" />
             <div className="absolute inset-0 bg-gradient-to-b from-canvas/80 via-transparent to-canvas" />
           </div>
 
           <div className="relative z-10 max-w-5xl mx-auto px-6 py-24 text-center">
-            <span className="inline-flex rounded-full border border-line bg-white/80 px-5 py-2 text-sm font-bold text-primary mb-7">
+            <span className="inline-flex rounded-full border border-primary-soft bg-surface/85 px-5 py-2 text-sm font-bold text-primary mb-7">
               TENTANG INISIATIF MENTORA
             </span>
 
@@ -132,7 +132,7 @@ export default function TentangPage() {
                 return (
                   <div
                     key={index}
-                    className="bg-surface p-6 rounded-3xl border border-primary-soft shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300"
+                    className="bg-surface p-6 rounded-3xl border border-line shadow-soft-card hover:shadow-cloud hover:-translate-y-1 transition-all duration-300"
                   >
                     <div className="w-11 h-11 rounded-xl bg-primary-tint text-primary border border-primary-soft flex items-center justify-center mb-5">
                       <IconComponent className="w-5 h-5" />

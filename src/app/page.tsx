@@ -106,7 +106,7 @@ export default async function LandingPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <LearningRoadmap />
 
-            <div className="mt-12 flex flex-col items-start justify-between gap-5 rounded-2xl border border-line bg-white p-6 text-ink sm:p-8 md:flex-row md:items-center lg:mt-16 lg:p-10">
+            <div className="mt-12 flex flex-col items-start justify-between gap-5 rounded-2xl border border-line bg-surface p-6 text-ink shadow-soft-card sm:p-8 md:flex-row md:items-center lg:mt-16 lg:p-10">
               <div>
                 <h3 className="text-2xl md:text-3xl font-extrabold">
                   Siap menemukan teman belajar?

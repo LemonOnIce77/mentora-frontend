@@ -290,7 +290,7 @@ export default function Navbar() {
                 </button>
 
                 {accountOpen && (
-                  <div className="absolute right-0 top-full mt-3 w-60 bg-surface rounded-2xl border border-line shadow-xl p-2">
+                  <div className="absolute right-0 top-full mt-3 w-60 bg-surface rounded-2xl border border-line shadow-cloud p-2">
                     <div className="px-3 py-3 border-b border-line mb-2 flex items-center gap-3">
                       <Avatar size="w-11 h-11" />
                       <div className="min-w-0">

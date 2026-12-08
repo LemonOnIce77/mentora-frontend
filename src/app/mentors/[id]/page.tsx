@@ -264,7 +264,7 @@ export default function MentorDetailPage() {
                     className="relative z-30 w-28 h-28 sm:w-32 sm:h-32 rounded-3xl object-cover object-top border-4 border-white shadow-xl bg-surface shrink-0 ring-1 ring-ink/5"
                   />
                 ) : (
-                  <div className="relative z-30 w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-primary text-white border-4 border-white shadow-xl flex items-center justify-center font-extrabold text-3xl sm:text-4xl shrink-0">
+                  <div className="relative z-30 w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-primary-soft text-primary border-4 border-surface shadow-soft-card flex items-center justify-center font-extrabold text-3xl sm:text-4xl shrink-0">
                     {(mentor.namaPanggilan || mentor.namaLengkap).charAt(0)}
                   </div>
                 )}

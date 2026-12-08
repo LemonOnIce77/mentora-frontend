@@ -349,7 +349,7 @@ function AuthContent() {
             </div>
           )}
           {successMsg && (
-            <div className="mb-5 p-3.5 rounded-2xl bg-success-tint border border-line text-ink-secondary text-xs font-medium flex items-center gap-2.5">
+            <div className="mb-5 p-3.5 rounded-2xl bg-success-tint border border-success-soft text-success text-xs font-medium flex items-center gap-2.5">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-success" />
               <span>{successMsg}</span>
             </div>
@@ -544,7 +544,7 @@ function AuthContent() {
 
 export default function AuthPage() {
   return (
-    <div className="min-h-screen bg-primary-tint flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-b from-primary-soft/40 via-canvas to-canvas flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 lg:px-8">
       <div className="w-full max-w-6xl mx-auto mb-4">
         <Link
           href="/"

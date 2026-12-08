@@ -49,8 +49,8 @@ export default function BantuanPage() {
       <main className="min-h-screen bg-canvas text-ink">
 
         {/* Hero */}
-        <section className="px-6 py-20 text-center">
-          <span className="inline-block rounded-full bg-primary-tint px-5 py-2 text-sm font-bold text-primary">
+        <section className="border-b border-line bg-surface px-6 py-20 text-center">
+          <span className="inline-block rounded-full border border-primary-soft bg-primary-tint px-5 py-2 text-sm font-bold text-primary">
             PUSAT BANTUAN MENTORA
           </span>
 
@@ -88,7 +88,7 @@ export default function BantuanPage() {
             {topics.map((topic, index) => (
               <div
                 key={index}
-                className="rounded-2xl border border-line bg-surface p-7 shadow-sm"
+                className="rounded-2xl border border-line bg-surface p-7 shadow-soft-card"
               >
 
                 <h3 className="text-xl font-bold">
@@ -138,7 +138,7 @@ export default function BantuanPage() {
 
             <Link
               href="/faq"
-              className="rounded-xl action-primary px-7 py-4 font-bold shadow-lg transition"
+              className="rounded-xl action-primary px-7 py-4 font-bold shadow-xs transition"
             >
               Lihat Semua FAQ →
             </Link>

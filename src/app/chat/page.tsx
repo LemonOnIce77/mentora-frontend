@@ -942,7 +942,7 @@ export default function ChatPage() {
                               className="w-11 h-11 rounded-2xl object-cover shrink-0 border border-line shadow-xs"
                             />
                           ) : (
-                            <div className="w-11 h-11 rounded-2xl bg-primary text-white font-bold flex items-center justify-center shrink-0 shadow-xs">
+                            <div className="w-11 h-11 rounded-2xl bg-primary-soft text-primary font-bold flex items-center justify-center shrink-0">
                               {r.partnerName.charAt(0)}
                             </div>
                           )}
@@ -1000,7 +1000,7 @@ export default function ChatPage() {
                             className="w-10 h-10 rounded-2xl object-cover border border-line"
                           />
                         ) : (
-                          <div className="w-10 h-10 rounded-2xl bg-primary text-white flex items-center justify-center font-bold">
+                          <div className="w-10 h-10 rounded-2xl bg-primary-soft text-primary flex items-center justify-center font-bold">
                             {currentRoom.partnerName.charAt(0)}
                           </div>
                         )}
@@ -1280,7 +1280,7 @@ export default function ChatPage() {
                                 key={faq.id}
                                 type="button"
                                 onClick={() => sendTextMessage(faq.query, 'bot')}
-                                className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink-secondary transition hover:border-primary hover:bg-primary-soft/50 hover:text-primary"
+                                className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink-secondary transition hover:border-primary hover:bg-primary-tint hover:text-primary"
                               >
                                 {faq.label}
                               </button>

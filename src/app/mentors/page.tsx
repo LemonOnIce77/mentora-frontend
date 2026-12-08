@@ -189,7 +189,7 @@ export default function MentorsListPage() {
                         className="w-14 h-14 rounded-2xl object-cover object-top border border-line shrink-0"
                       />
                     ) : (
-                      <div className="w-14 h-14 rounded-2xl bg-primary text-white flex items-center justify-center font-extrabold text-xl shrink-0">
+                      <div className="w-14 h-14 rounded-2xl bg-primary-soft text-primary border border-primary-soft flex items-center justify-center font-extrabold text-xl shrink-0">
                         {(mentor.namaPanggilan || mentor.namaLengkap).charAt(0)}
                       </div>
                     )}

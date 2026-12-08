@@ -397,7 +397,7 @@ export default function OnboardingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             {/* Left Column: Context & Guidelines */}
             <div className="lg:col-span-5 space-y-6">
-              <div className="inline-block px-3 py-1 rounded-full bg-canvas text-primary border border-line text-xs font-bold tracking-wider uppercase">
+              <div className="inline-block px-3 py-1 rounded-full bg-primary-tint text-primary border border-primary-soft text-xs font-bold tracking-wider uppercase">
                 LANGKAH 1 DARI 2
               </div>
 
@@ -418,7 +418,7 @@ export default function OnboardingPage() {
               </div>
 
               {/* Informative Card */}
-              <div className="p-5 rounded-2xl bg-surface border border-line shadow-sm space-y-2.5">
+              <div className="p-5 rounded-2xl bg-surface border border-line shadow-soft-card space-y-2.5">
                 <h4 className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-primary" />
                   Kenapa data ini penting?
@@ -437,7 +437,7 @@ export default function OnboardingPage() {
             <div className="lg:col-span-7">
               <form
                 onSubmit={handleStep1Submit}
-                className="bg-surface rounded-3xl p-8 border border-line shadow-sm space-y-6"
+                className="bg-surface rounded-3xl p-8 border border-line shadow-soft-card space-y-6"
               >
                 <div>
                   <h2 className="text-xl font-bold text-ink">
@@ -652,7 +652,7 @@ export default function OnboardingPage() {
             {/* Left Area: Skill Selectors */}
             <div className="lg:col-span-8 space-y-8">
               <div>
-                <div className="inline-block px-3 py-1 rounded-full bg-canvas text-primary border border-line text-xs font-bold tracking-wider uppercase mb-2">
+                <div className="inline-block px-3 py-1 rounded-full bg-primary-tint text-primary border border-primary-soft text-xs font-bold tracking-wider uppercase mb-2">
                   PILIH AKTIVITAS KEMAMPUAN LEBIH CEPAT
                 </div>
                 <h1 className="text-3xl font-extrabold text-ink">
@@ -677,7 +677,7 @@ export default function OnboardingPage() {
               </div>
 
               {/* Section 1: Skill yang Ingin Dipelajari */}
-              <div className="bg-surface rounded-3xl p-7 border border-line shadow-sm space-y-4">
+              <div className="bg-surface rounded-3xl p-7 border border-line shadow-soft-card space-y-4">
                 <div>
                   <h3 className="text-sm font-bold text-ink">
                     Skill yang Ingin Kamu Pelajari
@@ -697,8 +697,8 @@ export default function OnboardingPage() {
                         onClick={() => toggleLearnSkill(skill)}
                         className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
                           isSelected
-                            ? "bg-primary-tint text-primary border-2 border-primary shadow-xs"
-                            : "bg-canvas text-ink-secondary border border-line hover:border-ink-muted"
+                            ? "bg-primary-soft text-primary border-2 border-primary shadow-xs"
+                            : "bg-canvas text-ink-secondary border border-line hover:border-line-strong"
                         }`}
                       >
                         {isSelected && (
@@ -732,7 +732,7 @@ export default function OnboardingPage() {
               </div>
 
               {/* Section 2: Skill yang Sudah Dimiliki */}
-              <div className="bg-surface rounded-3xl p-7 border border-line/80 shadow-sm space-y-4">
+              <div className="bg-surface rounded-3xl p-7 border border-line shadow-soft-card space-y-4">
                 <div>
                   <h3 className="text-sm font-bold text-ink">
                     Skill yang Sudah Kamu Miliki
@@ -754,7 +754,7 @@ export default function OnboardingPage() {
                         className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
                           isSelected
                             ? "bg-primary-soft text-primary border-2 border-primary shadow-xs"
-                            : "bg-canvas text-ink-secondary border border-line hover:border-subtle"
+                            : "bg-canvas text-ink-secondary border border-line hover:border-line-strong"
                         }`}
                       >
                         {isSelected && (
@@ -785,7 +785,7 @@ export default function OnboardingPage() {
               </div>
 
               {/* Section 3: Mode Sesi yang Disukai */}
-              <div className="bg-surface rounded-3xl p-7 border border-line shadow-sm space-y-4">
+              <div className="bg-surface rounded-3xl p-7 border border-line shadow-soft-card space-y-4">
                 <div>
                   <h3 className="text-sm font-bold text-ink">
                     Mode Sesi yang Kamu Sukai
@@ -803,7 +803,7 @@ export default function OnboardingPage() {
                       onClick={() => setModeSesi(mode)}
                       className={`py-3 px-4 rounded-xl text-xs font-bold text-center border transition-all ${
                         modeSesi === mode
-                          ? "border-primary bg-canvas text-ink shadow-xs"
+                          ? "border-primary bg-primary-soft text-primary shadow-xs"
                           : "border-line bg-surface text-ink-secondary hover:bg-canvas"
                       }`}
                     >
@@ -868,7 +868,7 @@ export default function OnboardingPage() {
                 type="button"
                 onClick={handleFinalSubmit}
                 disabled={loading || leaving}
-                className="w-full py-4 px-6 rounded-2xl action-primary text-sm font-bold shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2 disabled:opacity-60"
+                className="w-full py-4 px-6 rounded-2xl action-primary text-sm font-bold shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                 <span>Selesai &amp; Masuk Mentora</span>
