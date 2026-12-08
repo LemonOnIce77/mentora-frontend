@@ -129,7 +129,7 @@ export default function VerificationTab({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari nama, kampus, atau keahlian..."
-            className="min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
+            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
         </div>
       </div>
@@ -251,7 +251,7 @@ export default function VerificationTab({
                           href={s.documentUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-400/80 bg-surface px-3.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft"
+                          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft"
                         >
                           <span>Buka berkas</span>
                           <ExternalLink aria-hidden="true" className="size-3.5" />
@@ -341,7 +341,7 @@ export default function VerificationTab({
                   setFilter("all");
                   setQuery("");
                 }}
-                className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+                className="mt-4 min-h-10 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
               >
                 Reset filter
               </button>

@@ -83,7 +83,7 @@ export default function MentorsTab({ mentors }: Props) {
               id="mentor-city-filter"
               value={cityFilter}
               onChange={(e) => setCityFilter(e.target.value)}
-              className="min-h-10 rounded-lg border border-slate-400/80 bg-surface px-3 text-xs font-semibold text-ink focus-visible:border-primary"
+              className="min-h-10 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink focus-visible:border-primary"
             >
               <option value="ALL">Semua kota ({cities.length})</option>
               {cities.map((c) => (
@@ -113,7 +113,7 @@ export default function MentorsTab({ mentors }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari nama, kampus, atau keahlian..."
-            className="min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
+            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
         </div>
       </div>
@@ -288,7 +288,7 @@ export default function MentorsTab({ mentors }: Props) {
                 setCityFilter("ALL");
                 setModeFilter("ALL");
               }}
-              className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+              className="mt-4 min-h-10 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
             >
               Reset filter
             </button>

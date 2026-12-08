@@ -308,7 +308,7 @@ export default function SkillManagementPage() {
         {/* Header Title Card */}
         <div className="bg-surface rounded-3xl p-6 sm:p-8 border border-line shadow-sm mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-canvas border border-line text-primary text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-tint border border-primary-soft text-primary text-xs font-bold uppercase tracking-wider">
               <Layers className="w-3.5 h-3.5" />
               <span>KATALOG SKILL RESMI ({catalogSkills.length})</span>
             </div>

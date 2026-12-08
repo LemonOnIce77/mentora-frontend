@@ -27,14 +27,36 @@
 }
 
 :root {
-  --color-canvas-white: theme('colors.canvas');
-  --color-charcoal-ink: theme('colors.ink.DEFAULT');
-  --color-graphite: theme('colors.ink.secondary');
-  --color-slate: theme('colors.ink.muted');
-  --color-mist: theme('colors.line');
+  /* 60% Neutral Canvas & Surfaces */
+  --color-canvas: theme('colors.canvas');
+  --color-surface: theme('colors.surface');
+  --color-line: theme('colors.line');
+  --color-line-strong: theme('colors.line-strong');
   --color-cloud-shadow: theme('colors.cloud-shadow');
-  --color-google-blue: theme('colors.primary.accent');
-  --color-google-blue-deep: theme('colors.primary.DEFAULT');
+
+  /* 30% Ink & Typographic Hierarchy */
+  --color-ink: theme('colors.ink.DEFAULT');
+  --color-ink-secondary: theme('colors.ink.secondary');
+  --color-ink-muted: theme('colors.ink.muted');
+
+  /* 10% Brand Accent & Semantic States */
+  --color-primary: theme('colors.primary.DEFAULT');
+  --color-primary-hover: theme('colors.primary.hover');
+  --color-primary-accent: theme('colors.primary.accent');
+  --color-primary-soft: theme('colors.primary.soft');
+  --color-primary-tint: theme('colors.primary.tint');
+  --color-success: theme('colors.success.DEFAULT');
+  --color-warning: theme('colors.warning.DEFAULT');
+  --color-danger: theme('colors.danger.DEFAULT');
+
+  /* Semantic Aliases */
+  --color-canvas-white: var(--color-canvas);
+  --color-charcoal-ink: var(--color-ink);
+  --color-graphite: var(--color-ink-secondary);
+  --color-slate: var(--color-ink-muted);
+  --color-mist: var(--color-line);
+  --color-google-blue: var(--color-primary-accent);
+  --color-google-blue-deep: var(--color-primary);
 }
 
 body {
@@ -78,13 +100,14 @@ body {
 }
 
 .action-secondary {
-  color: var(--color-google-blue-deep);
-  background-color: var(--color-canvas-white);
-  border: 1px solid currentColor;
+  color: var(--color-primary);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
 }
 
 .action-secondary:not(:disabled):hover {
-  background-color: theme('colors.primary.soft');
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-tint);
 }
 
 :is(.action-primary, .action-secondary):disabled {

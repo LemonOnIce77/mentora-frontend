@@ -75,7 +75,7 @@ export default function MentorCard({
               <h3 className="flex items-center gap-1.5 text-[15px] font-bold text-ink group-hover:text-primary transition-colors sm:text-base">
                 <span className="truncate">{mentor.namaLengkap}</span>
                 <CheckCircle2
-                  className="size-4 shrink-0 fill-primary text-white"
+                  className="size-4 shrink-0 fill-success text-white"
                   aria-label="Mentor terverifikasi"
                 />
               </h3>
@@ -131,10 +131,10 @@ export default function MentorCard({
         {/* Rating & Sesi Selesai Strip */}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
           {mentor.reviewCount && mentor.reviewCount > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-50 px-2.5 py-0.5 font-bold text-amber-800">
-              <Star className="size-3 fill-amber-400 text-amber-500" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-warning-border/60 bg-warning-tint px-2.5 py-0.5 font-bold text-warning">
+              <Star className="size-3 fill-warning-highlight text-warning-stroke" />
               <span>{(mentor.averageRating || 0).toFixed(1)}</span>
-              <span className="font-medium text-amber-700/80">
+              <span className="font-medium text-warning/80">
                 ({mentor.reviewCount} ulasan)
               </span>
             </span>

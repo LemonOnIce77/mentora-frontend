@@ -177,7 +177,7 @@ export default function SkillsTab({
             onChange={(e) => setNamaSkill(e.target.value)}
             placeholder="Contoh: Mobile Development"
             required
-            className="mt-1.5 min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
+            className="mt-1.5 min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
         </div>
 
@@ -192,7 +192,7 @@ export default function SkillsTab({
             id="skill-category-select"
             value={kategori}
             onChange={(e) => setKategori(e.target.value)}
-            className="mt-1.5 min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface px-3 text-sm font-medium text-ink focus-visible:border-primary"
+            className="mt-1.5 min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink focus-visible:border-primary"
           >
             {categoriesAvailable.map((c) => (
               <option key={c} value={c}>
@@ -215,7 +215,7 @@ export default function SkillsTab({
             value={deskripsi}
             onChange={(e) => setDeskripsi(e.target.value)}
             placeholder="Ringkasan ruang lingkup materi keahlian..."
-            className="mt-1.5 w-full resize-none rounded-lg border border-slate-400/80 bg-surface p-3 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
+            className="mt-1.5 w-full resize-none rounded-lg border border-line-strong bg-surface p-3 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
         </div>
 
@@ -321,7 +321,7 @@ export default function SkillsTab({
               id="skill-cat-filter"
               value={catFilter}
               onChange={(e) => setCatFilter(e.target.value)}
-              className="min-h-10 rounded-lg border border-slate-400/80 bg-surface px-3 text-xs font-semibold text-ink focus-visible:border-primary"
+              className="min-h-10 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink focus-visible:border-primary"
             >
               <option value="ALL">Semua kategori ({skills.length})</option>
               {categoriesAvailable.map((c) => {
@@ -352,7 +352,7 @@ export default function SkillsTab({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama atau kategori skill..."
-              className="min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
+              className="min-h-10 w-full rounded-lg border border-line-strong bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
             />
           </div>
         </div>
@@ -452,7 +452,7 @@ export default function SkillsTab({
                     setCatFilter("ALL");
                     setQuery("");
                   }}
-                  className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+                  className="mt-4 min-h-10 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
                 >
                   Reset filter
                 </button>

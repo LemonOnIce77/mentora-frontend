@@ -233,7 +233,7 @@ export default function BirthDatePicker({
               ? "border-danger bg-danger-tint/40"
               : open
                 ? "border-primary ring-2 ring-primary-accent/20"
-                : "border-line hover:border-slate-400"
+                : "border-line hover:border-line-strong"
           }`}
         >
           <span className="flex min-w-0 items-center gap-2.5">
@@ -264,7 +264,7 @@ export default function BirthDatePicker({
               onChange("");
             }}
             aria-label="Hapus tanggal lahir"
-            className="ml-2 grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink-muted transition-colors hover:border-slate-400 hover:text-ink"
+            className="ml-2 grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
@@ -304,7 +304,7 @@ export default function BirthDatePicker({
                 id={`${id}-month`}
                 value={viewMonth}
                 onChange={(e) => setViewMonth(Number(e.target.value))}
-                className="min-h-9 min-w-0 flex-1 rounded-lg border border-slate-400/70 bg-surface px-2 text-xs font-semibold text-ink focus-visible:border-primary"
+                className="min-h-9 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-2 text-xs font-semibold text-ink focus-visible:border-primary"
               >
                 {MONTHS_ID.map((monthName, idx) => (
                   <option key={monthName} value={idx}>
@@ -320,7 +320,7 @@ export default function BirthDatePicker({
                 id={`${id}-year`}
                 value={viewYear}
                 onChange={(e) => setViewYear(Number(e.target.value))}
-                className="min-h-9 w-[76px] shrink-0 rounded-lg border border-slate-400/70 bg-surface px-2 text-xs font-semibold text-ink tabular-nums focus-visible:border-primary"
+                className="min-h-9 w-[76px] shrink-0 rounded-lg border border-line-strong bg-surface px-2 text-xs font-semibold text-ink tabular-nums focus-visible:border-primary"
               >
                 {years.map((y) => (
                   <option key={y} value={y}>

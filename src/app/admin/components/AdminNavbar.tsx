@@ -64,7 +64,7 @@ export default function AdminNavbar({
           onClick={onOpenMobileMenu}
           aria-expanded={mobileOpen}
           aria-label="Buka menu navigasi admin"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-400/70 bg-surface px-3 text-xs font-bold text-ink transition-colors hover:bg-canvas lg:hidden"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-xs font-bold text-ink transition-colors hover:bg-canvas lg:hidden"
         >
           <Menu aria-hidden="true" className="size-4" />
           <span>Menu</span>
@@ -86,7 +86,7 @@ export default function AdminNavbar({
           type="button"
           onClick={onRefresh}
           disabled={isRefreshing}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-400/70 bg-surface px-3 text-xs font-semibold text-ink transition-colors hover:bg-canvas disabled:opacity-60"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink transition-colors hover:bg-canvas disabled:opacity-60"
         >
           <RefreshCw
             aria-hidden="true"

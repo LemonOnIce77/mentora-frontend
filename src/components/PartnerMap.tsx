@@ -113,10 +113,10 @@ export default function PartnerMap({ partners }: { partners: MapPartner[] }) {
                     type="button"
                     onClick={() => setSelected(g.name)}
                     aria-label={g.name + ", " + g.members.length + " mentor"}
-                    className={`rounded-full border-2 border-white px-3 py-1.5 text-xs font-bold shadow-md transition ${
+                    className={`rounded-full border px-3 py-1.5 text-xs font-bold shadow-sm transition ${
                       active.name === g.name
-                        ? "bg-primary text-white scale-105"
-                        : "bg-ink text-white/95 hover:bg-primary"
+                        ? "border-surface bg-primary text-white scale-105"
+                        : "border-line-strong bg-surface text-ink hover:border-primary hover:text-primary"
                     }`}
                   >
                     {g.name} · {g.members.length}
@@ -160,9 +160,9 @@ export default function PartnerMap({ partners }: { partners: MapPartner[] }) {
                   {[p.universitas, ...p.skillsDitawarkan].filter(Boolean).join(" · ")}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <Link
-                  className="text-xs font-bold text-ink-secondary hover:text-primary hover:underline"
+                  className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-bold text-ink-secondary transition hover:border-primary hover:bg-primary-tint hover:text-primary"
                   href={`/chat?partnerId=${encodeURIComponent(p.id)}&name=${encodeURIComponent(p.namaLengkap)}`}
                 >
                   Chat

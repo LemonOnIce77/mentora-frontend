@@ -389,7 +389,7 @@ export default function MatchingPage() {
             <button
               type="button"
               onClick={() => setShowLocationModal(true)}
-              className="inline-flex min-h-10 sm:min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary-tint px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-primary transition hover:bg-primary-soft/60 shadow-2xs"
+              className="inline-flex min-h-10 sm:min-h-11 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-ink-secondary transition hover:border-primary hover:bg-primary-tint hover:text-primary shadow-2xs"
             >
               <MapPin className="h-4 w-4 text-primary" />
               <span>
@@ -480,18 +480,22 @@ export default function MatchingPage() {
             type="button"
             aria-expanded={showMap}
             onClick={() => setShowMap(!showMap)}
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-bold text-primary hover:bg-primary-tint/50 transition"
+            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition shadow-2xs ${
+              showMap
+                ? 'border-primary bg-primary-tint text-primary'
+                : 'border-line-strong bg-surface text-ink-secondary hover:border-primary hover:bg-primary-tint hover:text-primary'
+            }`}
           >
-            <MapPin className="size-4" />
+            <MapPin className="size-4 text-primary" />
             {showMap ? 'Tutup peta' : 'Lihat peta'}
           </button>
           {showMap && <PartnerMap partners={filtered} />}
         </div>
 
         {missingSkills && (
-          <div className="rounded-2xl border border-warning-soft bg-warning-tint p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl border border-warning-border/60 bg-warning-tint p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs text-ink-secondary">
-              <AlertCircle className="size-4 shrink-0 text-warning-accent" />
+              <AlertCircle className="size-4 shrink-0 text-warning" />
               <span>
                 Lengkapi daftar keahlian di profilmu agar skor kecocokan pertukaran skill
                 dengan mentee dan mentor lain lebih akurat.
@@ -499,7 +503,7 @@ export default function MatchingPage() {
             </div>
             <Link
               href="/dashboard?tab=skills"
-              className="action-primary inline-flex shrink-0 items-center justify-center rounded-xl px-4 py-2 text-xs font-bold shadow-2xs"
+              className="inline-flex shrink-0 items-center justify-center rounded-xl border border-warning-border bg-surface px-4 py-2 text-xs font-bold text-warning transition hover:bg-warning-soft/60 shadow-2xs"
             >
               Lengkapi Skill
             </Link>
@@ -523,7 +527,7 @@ export default function MatchingPage() {
                           className="h-12 w-12 rounded-2xl object-cover border border-line shrink-0"
                         />
                       ) : (
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-extrabold text-white">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-lg font-extrabold text-primary">
                           {partner.namaLengkap.charAt(0).toUpperCase()}
                         </div>
                       )}
@@ -631,7 +635,7 @@ export default function MatchingPage() {
                   {partner.isVerifiedMentor && (
                     <Link
                       href={`/mentors/${partner.id}`}
-                      className="flex w-full items-center justify-center rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-bold text-ink-secondary transition hover:border-primary hover:text-primary"
+                      className="flex w-full items-center justify-center rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-xs font-bold text-ink-secondary transition hover:border-primary hover:bg-primary-tint hover:text-primary"
                     >
                       Lihat Profil Mentor
                     </Link>

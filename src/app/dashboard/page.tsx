@@ -1815,12 +1815,12 @@ export default function DashboardPage() {
                                 onClick={() => setRatingTargetSession(session)}
                                 className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 py-1 text-xs font-bold text-white shadow-2xs hover:bg-primary-accent transition-colors"
                               >
-                                <Star className="size-3.5 fill-amber-300 text-amber-300" />
+                                <Star className="size-3.5 fill-warning-highlight text-warning-highlight" />
                                 <span>Beri Rating Mentor</span>
                               </button>
                             ) : (
-                              <span className="inline-flex min-h-9 items-center gap-1 rounded-full border border-amber-300/60 bg-amber-50 px-3 text-xs font-bold text-amber-800">
-                                <Star className="size-3.5 fill-amber-400 text-amber-500" />
+                              <span className="inline-flex min-h-9 items-center gap-1 rounded-full border border-warning-border/60 bg-warning-tint px-3 text-xs font-bold text-warning">
+                                <Star className="size-3.5 fill-warning-highlight text-warning-stroke" />
                                 <span>Dinilai {session.review.rating}/5</span>
                               </span>
                             ))}
@@ -2527,8 +2527,8 @@ export default function DashboardPage() {
                                                 </strong>
                                               </span>
                                               {prog && prog.reviewCount > 0 && (
-                                                <span className="inline-flex items-center gap-0.5 font-bold text-amber-700">
-                                                  <Star className="size-3 fill-amber-400 text-amber-500" />
+                                                <span className="inline-flex items-center gap-0.5 font-bold text-warning">
+                                                  <Star className="size-3 fill-warning-highlight text-warning-stroke" />
                                                   {prog.averageRating.toFixed(1)}
                                                 </span>
                                               )}

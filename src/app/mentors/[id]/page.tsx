@@ -251,7 +251,7 @@ export default function MentorDetailPage() {
         </div>
 
         <div className="bg-surface rounded-3xl border border-line shadow-soft-card overflow-hidden">
-          <div aria-hidden="true" className="h-36 border-b border-line bg-gradient-to-r from-canvas to-primary-soft sm:h-44" />
+          <div aria-hidden="true" className="h-36 border-b border-line bg-gradient-to-b from-primary-soft/55 to-primary-tint sm:h-44" />
 
           <div className="relative z-10 px-6 sm:px-8 pb-8">
             {/* Foto Profil & Badges Bar */}
@@ -278,8 +278,8 @@ export default function MentorDetailPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pb-2">
-                <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-300/60 text-amber-800 text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
-                  <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                <div className="px-3.5 py-2 rounded-2xl bg-warning-tint border border-warning-border/60 text-warning text-xs font-extrabold flex items-center gap-1.5 shadow-2xs">
+                  <Star className="w-4 h-4 fill-warning-highlight text-warning-stroke" />
                   <span>
                     {mentor.reviewCount && mentor.reviewCount > 0
                       ? `${(mentor.averageRating || 0).toFixed(1)} (${mentor.reviewCount} ulasan)`
@@ -497,7 +497,7 @@ export default function MentorDetailPage() {
             <div className="pt-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider flex items-center gap-2">
-                  <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                  <Star className="w-4 h-4 fill-warning-highlight text-warning-stroke" />
                   <span>Ulasan &amp; Rating dari Mentee</span>
                 </h2>
                 {mentor.reviewCount && mentor.reviewCount > 0 ? (
@@ -529,7 +529,7 @@ export default function MentorDetailPage() {
                               key={star}
                               className={`w-3.5 h-3.5 ${
                                 star <= rev.rating
-                                  ? 'fill-amber-400 text-amber-500'
+                                  ? 'fill-warning-highlight text-warning-stroke'
                                   : 'text-line'
                               }`}
                             />

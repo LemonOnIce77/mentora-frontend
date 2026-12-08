@@ -177,7 +177,7 @@ export default function CertificatesTab({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari pemohon atau judul sertifikat..."
-            className="min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
+            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
         </div>
       </div>
@@ -316,7 +316,7 @@ export default function CertificatesTab({
                   setStatusFilter("ALL");
                   setQuery("");
                 }}
-                className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+                className="mt-4 min-h-10 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
               >
                 Reset filter
               </button>
@@ -374,7 +374,7 @@ export default function CertificatesTab({
                 value={rejectNote}
                 onChange={(e) => setRejectNote(e.target.value)}
                 placeholder="Contoh: Jumlah sesi selesai belum memenuhi syarat minimum penukaran."
-                className="mt-1.5 w-full resize-none rounded-lg border border-slate-400/80 bg-surface p-3 text-sm text-ink placeholder:text-ink-muted focus-visible:border-danger"
+                className="mt-1.5 w-full resize-none rounded-lg border border-line-strong bg-surface p-3 text-sm text-ink placeholder:text-ink-muted focus-visible:border-danger"
               />
             </div>
 
@@ -383,7 +383,7 @@ export default function CertificatesTab({
                 type="button"
                 disabled={Boolean(busyId)}
                 onClick={() => setRejectTarget(null)}
-                className="min-h-11 rounded-lg border border-slate-400/80 bg-surface px-4 text-sm font-semibold text-ink-secondary hover:bg-canvas"
+                className="min-h-11 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink-secondary hover:bg-canvas"
               >
                 Batal
               </button>

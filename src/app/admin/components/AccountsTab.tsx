@@ -226,7 +226,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
             className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors ${
               onlyOnline
                 ? "border-success bg-success-soft text-success"
-                : "border-slate-400/70 bg-surface text-ink-secondary hover:bg-canvas hover:text-ink"
+                : "border-line-strong bg-surface text-ink-secondary hover:bg-canvas hover:text-ink"
             }`}
           >
             <span
@@ -251,7 +251,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari nama, email, kampus..."
-            className="min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
+            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
         </div>
       </div>
@@ -413,7 +413,7 @@ export default function AccountsTab({ accounts, onUpdateCoins }: Props) {
                 setOnlyOnline(false);
                 setQuery("");
               }}
-              className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+              className="mt-4 min-h-10 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
             >
               Reset filter
             </button>

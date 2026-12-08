@@ -122,7 +122,7 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                 id="schedule-method-filter"
                 value={methodFilter}
                 onChange={(e) => setMethodFilter(e.target.value as any)}
-                className="min-h-10 rounded-lg border border-slate-400/80 bg-surface px-3 text-xs font-semibold text-ink focus-visible:border-primary"
+                className="min-h-10 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink focus-visible:border-primary"
               >
                 <option value="ALL">Semua metode</option>
                 <option value="Online">Online</option>
@@ -147,7 +147,7 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari mentor, tanggal, lokasi..."
-            className="min-h-10 w-full rounded-lg border border-slate-400/80 bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
+            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary"
           />
         </div>
       </div>
@@ -270,7 +270,7 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                     setQuery("");
                     setMethodFilter("ALL");
                   }}
-                  className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+                  className="mt-4 min-h-10 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
                 >
                   Reset filter
                 </button>
@@ -410,7 +410,7 @@ export default function SchedulesTab({ slots, bookedSessions }: Props) {
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+                  className="mt-4 min-h-10 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
                 >
                   Bersihkan pencarian
                 </button>

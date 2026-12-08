@@ -246,8 +246,8 @@ export default function CertificateViewPage() {
                 <span>{cert.totalSessionsCompleted} Sesi Mentoring Selesai</span>
               </span>
               {cert.reviewCount > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-50 px-3.5 py-1.5 text-amber-800">
-                  <Star className="size-4 fill-amber-400 text-amber-500" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-warning-border/60 bg-warning-tint px-3.5 py-1.5 text-warning">
+                  <Star className="size-4 fill-warning-highlight text-warning-stroke" />
                   <span>
                     Rating {cert.averageRating.toFixed(1)}/5 ({cert.reviewCount} ulasan mentee)
                   </span>

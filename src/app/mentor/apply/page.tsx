@@ -342,7 +342,7 @@ export default function MentorApplyPage() {
               )}
 
               {successMsg && (
-                <div className="p-4 rounded-2xl bg-success-tint border border-line text-ink-secondary text-xs font-semibold flex items-center gap-2.5">
+                <div className="p-4 rounded-2xl bg-success-tint border border-success-soft text-success text-xs font-semibold flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-success" />
                   <span>{successMsg}</span>
                 </div>

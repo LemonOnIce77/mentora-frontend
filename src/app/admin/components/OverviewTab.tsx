@@ -269,7 +269,7 @@ export default function OverviewTab({
                 <button
                   type="button"
                   onClick={() => onGoTo("verification")}
-                  className="mt-4 min-h-10 rounded-lg border border-slate-400/80 bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
+                  className="mt-4 min-h-10 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas"
                 >
                   Buka riwayat verifikasi
                 </button>

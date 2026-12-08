@@ -124,8 +124,8 @@ export default function SessionRatingModal({
                     <Star
                       className={`size-8 transition-colors ${
                         filled
-                          ? "fill-amber-400 text-amber-500"
-                          : "text-line hover:text-amber-300"
+                          ? "fill-warning-highlight text-warning-stroke"
+                          : "text-line hover:text-warning-border"
                       }`}
                     />
                   </button>

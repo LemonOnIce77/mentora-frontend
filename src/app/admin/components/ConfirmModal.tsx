@@ -143,7 +143,7 @@ export default function ConfirmModal({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Tulis alasan evaluasi dokumen atau kualifikasi..."
-                className="mt-1.5 w-full resize-none rounded-lg border border-slate-400/80 bg-surface p-3 text-sm text-ink placeholder:text-ink-muted focus-visible:border-danger focus-visible:outline-2 focus-visible:outline-danger"
+                className="mt-1.5 w-full resize-none rounded-lg border border-line-strong bg-surface p-3 text-sm text-ink placeholder:text-ink-muted focus-visible:border-danger focus-visible:outline-2 focus-visible:outline-danger"
               />
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <span className="text-xs font-semibold text-ink-muted">
@@ -168,7 +168,7 @@ export default function ConfirmModal({
               type="button"
               disabled={loading}
               onClick={onClose}
-              className="min-h-11 rounded-lg border border-slate-400/80 bg-surface px-4 text-sm font-semibold text-ink-secondary transition-colors hover:bg-canvas disabled:opacity-50"
+              className="min-h-11 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink-secondary transition-colors hover:bg-canvas disabled:opacity-50"
             >
               Batal
             </button>
