@@ -10,15 +10,11 @@ import {
   Search,
   X,
 } from "lucide-react";
-import {
-  INDONESIA_LOCATIONS,
-  type IndonesiaCityOption,
-} from "@/lib/community-mentors";
+import { INDONESIA_LOCATIONS } from "@/lib/community-mentors";
 
 export interface SelectedLocationPayload {
   city: string;
   province: string;
-  area?: string;
   label: string;
   latitude: number;
   longitude: number;
@@ -53,10 +49,8 @@ export default function ShopeeLocationModal({
   mode = "destination",
   currentLabel = "",
 }: ShopeeLocationModalProps) {
-  const [step, setStep] = useState<"province" | "city" | "area">("province");
+  const [step, setStep] = useState<"province" | "city">("province");
   const [selectedProvince, setSelectedProvince] = useState<string>("");
-  const [selectedCityObj, setSelectedCityObj] =
-    useState<IndonesiaCityOption | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsError, setGpsError] = useState("");
@@ -88,19 +82,6 @@ export default function ShopeeLocationModal({
           source: "manual",
         });
       }
-      for (const area of loc.areas) {
-        if (area.name.toLowerCase().includes(q)) {
-          results.push({
-            city: loc.city,
-            province: loc.province,
-            area: area.name,
-            label: `${area.name}, ${loc.city}`,
-            latitude: area.lat,
-            longitude: area.lng,
-            source: "manual",
-          });
-        }
-      }
     }
     return results.slice(0, 30);
   }, [searchQuery]);
@@ -110,7 +91,6 @@ export default function ShopeeLocationModal({
   const resetPickerState = () => {
     setStep("province");
     setSelectedProvince("");
-    setSelectedCityObj(null);
     setSearchQuery("");
     setGpsError("");
   };
@@ -213,7 +193,7 @@ export default function ShopeeLocationModal({
             <p className="mt-0.5 text-xs text-ink-muted">
               {mode === "destination"
                 ? "Mau belajar tatap muka di kota tujuan (mis. sedang menuju Malang)? Pilih kota tujuanmu untuk cek mentor terdekat."
-                : "Pilih Provinsi, Kota/Kabupaten, dan Area kampus agar rekomendasi partner lebih akurat."}
+                : "Pilih Provinsi dan Kota/Kabupaten agar rekomendasi partner lebih akurat."}
             </p>
           </div>
           <button
@@ -234,7 +214,7 @@ export default function ShopeeLocationModal({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari kota, provinsi, atau area kampus (mis. Malang, UB, Dago)..."
+              placeholder="Cari kota atau provinsi (mis. Malang, Bandung, Surabaya)..."
               className="w-full rounded-xl border border-line bg-surface py-2.5 pl-10 pr-4 text-xs text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary-accent/20 sm:text-sm"
             />
           </div>
@@ -303,10 +283,10 @@ export default function ShopeeLocationModal({
                         <MapPin className="size-4 shrink-0 text-primary" />
                         <div className="min-w-0">
                           <p className="truncate text-xs font-bold text-ink">
-                            {match.area || match.city}
+                            {match.city}
                           </p>
                           <p className="truncate text-[11px] text-ink-muted">
-                            {match.city}, {match.province}
+                            {match.province}
                           </p>
                         </div>
                       </div>
@@ -353,14 +333,13 @@ export default function ShopeeLocationModal({
                 </div>
               </div>
 
-              {/* Shopee-style Cascading Tabs: Provinsi > Kota > Area */}
+              {/* Cascading Tabs: Provinsi > Kota / Kab */}
               <div>
                 <div className="mb-3 flex items-center gap-1 border-b border-line text-xs font-bold">
                   <button
                     type="button"
                     onClick={() => {
                       setStep("province");
-                      setSelectedCityObj(null);
                     }}
                     className={`border-b-2 px-3 py-2 transition ${
                       step === "province"
@@ -381,18 +360,8 @@ export default function ShopeeLocationModal({
                         : "border-transparent text-ink-muted hover:text-ink"
                     }`}
                   >
-                    {selectedCityObj?.city || "2. Kota / Kab"}
+                    2. Kota / Kab
                   </button>
-                  <ChevronRight className="size-3.5 text-ink-muted" />
-                  <span
-                    className={`border-b-2 px-3 py-2 ${
-                      step === "area"
-                        ? "border-primary text-primary"
-                        : "border-transparent text-ink-muted"
-                    }`}
-                  >
-                    3. Area / Kecamatan
-                  </span>
                 </div>
 
                 {/* Step 1: Provinsi */}
@@ -404,7 +373,6 @@ export default function ShopeeLocationModal({
                         type="button"
                         onClick={() => {
                           setSelectedProvince(prov);
-                          setSelectedCityObj(null);
                           setStep("city");
                         }}
                         className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-ink transition hover:bg-canvas"
@@ -420,86 +388,26 @@ export default function ShopeeLocationModal({
                 {step === "city" && (
                   <div className="divide-y divide-line rounded-2xl border border-line bg-surface">
                     {citiesInProvince.map((cityObj) => (
-                      <div
-                        key={cityObj.city}
-                        className="flex items-center justify-between gap-2 px-4 py-3 hover:bg-canvas"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCityObj(cityObj);
-                            setStep("area");
-                          }}
-                          className="flex flex-1 items-center justify-between text-left text-xs font-semibold text-ink"
-                        >
-                          <span>{cityObj.city}</span>
-                          <span className="text-[11px] font-medium text-ink-muted">
-                            {cityObj.areas.length} area kampus
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleConfirm({
-                              city: cityObj.city,
-                              province: cityObj.province,
-                              label: `${cityObj.city}, ${cityObj.province}`,
-                              latitude: cityObj.lat,
-                              longitude: cityObj.lng,
-                              source: "manual",
-                            })
-                          }
-                          className="rounded-lg border border-primary-border bg-primary-tint px-2.5 py-1 text-[11px] font-bold text-primary transition hover:bg-primary hover:text-white"
-                        >
-                          Pilih Wilayah
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Step 3: Area / Kecamatan */}
-                {step === "area" && selectedCityObj && (
-                  <div className="divide-y divide-line rounded-2xl border border-line bg-surface">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleConfirm({
-                          city: selectedCityObj.city,
-                          province: selectedCityObj.province,
-                          label: `${selectedCityObj.city}, ${selectedCityObj.province}`,
-                          latitude: selectedCityObj.lat,
-                          longitude: selectedCityObj.lng,
-                          source: "manual",
-                        })
-                      }
-                      className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold text-primary transition hover:bg-canvas"
-                    >
-                      <span>Seluruh Wilayah {selectedCityObj.city}</span>
-                      <span>Gunakan</span>
-                    </button>
-                    {selectedCityObj.areas.map((area) => (
                       <button
-                        key={area.name}
+                        key={cityObj.city}
                         type="button"
                         onClick={() =>
                           handleConfirm({
-                            city: selectedCityObj.city,
-                            province: selectedCityObj.province,
-                            area: area.name,
-                            label: `${area.name}, ${selectedCityObj.city}`,
-                            latitude: area.lat,
-                            longitude: area.lng,
+                            city: cityObj.city,
+                            province: cityObj.province,
+                            label: `${cityObj.city}, ${cityObj.province}`,
+                            latitude: cityObj.lat,
+                            longitude: cityObj.lng,
                             source: "manual",
                           })
                         }
-                        className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-ink transition hover:bg-canvas"
+                        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-canvas"
                       >
-                        <span className="flex items-center gap-2">
-                          <MapPin className="size-3.5 text-ink-muted" />
-                          <span>{area.name}</span>
+                        <span className="flex items-center gap-2 text-xs font-semibold text-ink">
+                          <MapPin className="size-3.5 shrink-0 text-ink-muted" />
+                          <span>{cityObj.city}</span>
                         </span>
-                        <span className="text-[11px] font-bold text-primary">
+                        <span className="rounded-lg border border-primary-border bg-primary-tint px-2.5 py-1 text-[11px] font-bold text-primary">
                           Pilih
                         </span>
                       </button>
