@@ -288,9 +288,11 @@ model chat_messages {
   sender_id        String   @db.VarChar(64)
   sender_name      String   @db.VarChar(255)
   sender_role      String   @default("user") @db.VarChar(32)
-  mode             String   @default("direct") @db.VarChar(32)
-  content          String   @db.Text
-  created_at       DateTime @default(now()) @db.Timestamp(0)
+  mode             String    @default("direct") @db.VarChar(32)
+  content          String    @db.Text
+  is_read          Boolean   @default(false)
+  read_at          DateTime? @db.Timestamp(0)
+  created_at       DateTime  @default(now()) @db.Timestamp(0)
 
   @@index([room_id], map: "chat_messages_room_id_index")
   @@index([participant_a], map: "chat_messages_participant_a_index")

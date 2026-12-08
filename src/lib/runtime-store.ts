@@ -43,6 +43,8 @@ export interface ServerChatMessage {
   senderRole?: "user" | "bot";
   mode?: "bot" | "direct";
   content: string;
+  isRead?: boolean;
+  readAt?: string | null;
   createdAt: string;
 }
 

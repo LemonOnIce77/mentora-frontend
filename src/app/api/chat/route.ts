@@ -32,6 +32,41 @@ function parseMeta(raw: string | null): Record<string, ServerChatParticipant> {
   }
 }
 
+async function markRoomMessagesRead(roomId: string, readerId: string): Promise<string> {
+  const now = new Date();
+  const nowIso = now.toISOString();
+
+  try {
+    await prisma.chat_messages.updateMany({
+      where: {
+        room_id: roomId,
+        is_read: false,
+        sender_role: { not: "bot" },
+        mode: { not: "bot" },
+        sender_id: { not: readerId },
+      },
+      data: {
+        is_read: true,
+        read_at: now,
+      },
+    });
+  } catch (dbErr) {
+    console.warn("markRoomMessagesRead DB fallback:", dbErr);
+  }
+
+  const store = getRuntimeStore();
+  const room = store.chatRooms.get(roomId);
+  if (room) {
+    room.messages = room.messages.map((m) =>
+      m.senderId !== readerId && m.senderRole !== "bot" && m.mode !== "bot" && !m.isRead
+        ? { ...m, isRead: true, readAt: nowIso }
+        : m,
+    );
+  }
+
+  return nowIso;
+}
+
 export async function GET(req: NextRequest) {
   const user = await getAuthUser(req);
   if (!user) {
@@ -69,6 +104,8 @@ export async function GET(req: NextRequest) {
           senderRole: row.sender_role === "bot" ? "bot" : "user",
           mode: row.mode === "bot" ? "bot" : "direct",
           content: row.content,
+          isRead: Boolean(row.is_read),
+          readAt: row.read_at ? row.read_at.toISOString() : null,
           createdAt: row.created_at.toISOString(),
         };
         const meta = parseMeta(row.participant_meta);
@@ -108,6 +145,10 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    if (searchParams.get("markRead") !== "0") {
+      await markRoomMessagesRead(roomId, currentId);
+    }
+
     const rows = await prisma.chat_messages.findMany({
       where: { room_id: roomId },
       orderBy: { created_at: "asc" },
@@ -124,6 +165,8 @@ export async function GET(req: NextRequest) {
         senderRole: row.sender_role === "bot" ? "bot" : "user",
         mode: row.mode === "bot" ? "bot" : "direct",
         content: row.content,
+        isRead: Boolean(row.is_read),
+        readAt: row.read_at ? row.read_at.toISOString() : null,
         createdAt: row.created_at.toISOString(),
       };
     });
@@ -238,6 +281,8 @@ export async function POST(req: NextRequest) {
       senderRole,
       mode,
       content,
+      isRead: false,
+      readAt: null,
       createdAt: nowIso,
     };
 
@@ -256,6 +301,8 @@ export async function POST(req: NextRequest) {
           sender_role: senderRole,
           mode,
           content,
+          is_read: false,
+          read_at: null,
         },
       });
     } catch (dbErr) {
@@ -281,5 +328,42 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, message: msg }, { status: 201 });
   } catch {
     return NextResponse.json({ message: "Gagal mengirim pesan." }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const user = await getAuthUser(req);
+  if (!user) {
+    return NextResponse.json({ message: "Autentikasi diperlukan." }, { status: 401 });
+  }
+  if ((user.role || "").toUpperCase() === "ADMIN") {
+    return NextResponse.json(
+      { message: "Akun administrator tidak menggunakan fitur obrolan belajar." },
+      { status: 403 },
+    );
+  }
+
+  try {
+    const body = await req.json().catch(() => ({}));
+    const roomId = String(body.roomId || "");
+    if (!roomId) {
+      return NextResponse.json({ message: "roomId wajib disertakan." }, { status: 400 });
+    }
+
+    const currentId = String(user.id);
+    if (!isParticipant(roomId, currentId)) {
+      return NextResponse.json(
+        { message: "Akses ditolak. Kamu bukan peserta dalam ruang percakapan ini." },
+        { status: 403 },
+      );
+    }
+
+    const readAt = await markRoomMessagesRead(roomId, currentId);
+    return NextResponse.json(
+      { success: true, roomId, readAt },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch {
+    return NextResponse.json({ message: "Gagal memperbarui status baca." }, { status: 500 });
   }
 }

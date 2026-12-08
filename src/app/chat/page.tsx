@@ -3,7 +3,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Bot, Calendar, CheckCircle2, Loader2, Star, UserCheck, Video } from 'lucide-react';
+import { Bot, Calendar, Check, CheckCheck, CheckCircle2, Loader2, Star, UserCheck, Video } from 'lucide-react';
 import { ArrowLeft, Clock, MapPin, MessageCircle, Send, ShieldCheck } from '@/components/animated-icons';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -20,6 +20,8 @@ type ChatMessage = {
   senderRole?: 'user' | 'bot';
   mode?: 'bot' | 'direct';
   content: string;
+  isRead?: boolean;
+  readAt?: string | null;
   createdAt: string;
   forwardQuery?: string;
 };
@@ -112,14 +114,23 @@ export default function ChatPage() {
     const map = new Map<string, ChatMessage>();
     room.messages.forEach((m) => map.set(m.id, m));
     serverMsgs.forEach((sm) => {
-      if (!map.has(sm.id)) {
+      const existing = map.get(sm.id);
+      if (!existing) {
         map.set(sm.id, {
           id: sm.id,
           senderId: sm.senderId,
           senderRole: sm.senderRole,
           mode: sm.mode,
           content: sm.content,
+          isRead: Boolean(sm.isRead),
+          readAt: sm.readAt ?? null,
           createdAt: sm.createdAt,
+        });
+      } else if (Boolean(sm.isRead) !== Boolean(existing.isRead) || (sm.readAt ?? null) !== (existing.readAt ?? null)) {
+        map.set(sm.id, {
+          ...existing,
+          isRead: Boolean(sm.isRead),
+          readAt: sm.readAt ?? existing.readAt ?? null,
         });
       }
     });
@@ -315,6 +326,8 @@ export default function ChatPage() {
                         senderRole: sm.senderRole,
                         mode: sm.mode,
                         content: sm.content,
+                        isRead: Boolean(sm.isRead),
+                        readAt: sm.readAt ?? null,
                         createdAt: sm.createdAt,
                       })),
                     },
@@ -475,16 +488,39 @@ export default function ChatPage() {
           setAllRooms(myVisibleRooms);
           setCurrentRoom(resolvedSelected);
         } else {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(rawStored));
           const myVisibleRooms = rawStored
             .map((r) => resolveRoomForUser(r, currentId, currentName, myBookings))
             .filter((r): r is ChatRoom => r !== null);
 
-          setAllRooms(myVisibleRooms);
           if (myVisibleRooms.length > 0) {
-            setCurrentRoom(myVisibleRooms[0]);
-            setPartnerId(myVisibleRooms[0].partnerId);
-            setPartnerName(myVisibleRooms[0].partnerName);
+            const firstRoom = myVisibleRooms[0];
+            try {
+              const markRes = await fetch(
+                `/api/chat?roomId=${encodeURIComponent(firstRoom.id)}`,
+                { cache: 'no-store' },
+              );
+              if (markRes.ok) {
+                const srvData = await markRes.json();
+                const updatedFirst = mergeServerMessages(firstRoom, srvData.messages || []);
+                rawStored = rawStored.map((r) =>
+                  r.id === updatedFirst.id ? updatedFirst : r,
+                );
+              }
+            } catch {
+              // ignore network fallback
+            }
+          }
+
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(rawStored));
+          const refreshedVisibleRooms = rawStored
+            .map((r) => resolveRoomForUser(r, currentId, currentName, myBookings))
+            .filter((r): r is ChatRoom => r !== null);
+
+          setAllRooms(refreshedVisibleRooms);
+          if (refreshedVisibleRooms.length > 0) {
+            setCurrentRoom(refreshedVisibleRooms[0]);
+            setPartnerId(refreshedVisibleRooms[0].partnerId);
+            setPartnerName(refreshedVisibleRooms[0].partnerName);
           } else {
             setCurrentRoom(null);
           }
@@ -554,7 +590,10 @@ export default function ChatPage() {
           setCurrentRoom((prev) => {
             if (!prev || prev.id !== currentRoom.id) return prev;
             const merged = mergeServerMessages(prev, data.messages);
-            if (merged.messages.length === prev.messages.length) return prev;
+            const readChanged = merged.messages.some(
+              (m, idx) => Boolean(m.isRead) !== Boolean(prev.messages[idx]?.isRead),
+            );
+            if (merged.messages.length === prev.messages.length && !readChanged) return prev;
             const stored: ChatRoom[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
             const updated = stored.map((r) => (r.id === merged.id ? merged : r));
             localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
@@ -634,7 +673,17 @@ export default function ChatPage() {
   };
 
   const selectRoom = (room: ChatRoom) => {
-    setCurrentRoom(room);
+    const readNow = new Date().toISOString();
+    const markedRoom: ChatRoom = {
+      ...room,
+      messages: room.messages.map((m) =>
+        m.senderId !== userId && m.senderRole !== 'bot' && m.mode !== 'bot' && !m.isRead
+          ? { ...m, isRead: true, readAt: readNow }
+          : m,
+      ),
+    };
+    setCurrentRoom(markedRoom);
+    setAllRooms((prev) => prev.map((r) => (r.id === markedRoom.id ? markedRoom : r)));
     setPartnerId(room.partnerId);
     setPartnerName(room.partnerName);
     window.history.replaceState(
@@ -642,6 +691,11 @@ export default function ChatPage() {
       '',
       `/chat?partnerId=${room.partnerId}&name=${encodeURIComponent(room.partnerName)}`
     );
+    fetch('/api/chat', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId: room.id }),
+    }).catch(() => {});
   };
 
   // Generator jawaban otomatis Asisten Bot Mentora berdasarkan FAQ & jadwal mentor real
@@ -925,6 +979,15 @@ export default function ChatPage() {
                       const isSelected = currentRoom?.id === r.id;
                       const roomVisibleMsgs = getVisibleMessages(r.messages);
                       const lastMsg = roomVisibleMsgs[roomVisibleMsgs.length - 1];
+                      const unreadCount = isSelected
+                        ? 0
+                        : roomVisibleMsgs.filter(
+                            (m) =>
+                              m.senderId !== userId &&
+                              m.senderRole !== 'bot' &&
+                              m.mode !== 'bot' &&
+                              !m.isRead,
+                          ).length;
                       return (
                         <button
                           key={r.id}
@@ -956,17 +1019,34 @@ export default function ChatPage() {
                               >
                                 {r.partnerName}
                               </h3>
-                              {lastMsg && (
-                                <time className="text-[10px] text-ink-muted shrink-0">
-                                  {new Date(lastMsg.createdAt).toLocaleTimeString('id-ID', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}
-                                </time>
-                              )}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {unreadCount > 0 && (
+                                  <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white tabular-nums">
+                                    {unreadCount}
+                                  </span>
+                                )}
+                                {lastMsg && (
+                                  <time className="text-[10px] text-ink-muted">
+                                    {new Date(lastMsg.createdAt).toLocaleTimeString('id-ID', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                  </time>
+                                )}
+                              </div>
                             </div>
-                            <p className="text-[11px] text-ink-muted truncate mt-0.5">
-                              {lastMsg ? lastMsg.content : 'Belum ada pesan...'}
+                            <p className="text-[11px] text-ink-muted truncate mt-0.5 flex items-center gap-1">
+                              {lastMsg &&
+                                lastMsg.senderId === userId &&
+                                lastMsg.mode !== 'bot' &&
+                                (lastMsg.isRead ? (
+                                  <CheckCheck className="size-3 shrink-0 text-primary" />
+                                ) : (
+                                  <Check className="size-3 shrink-0 text-ink-muted" />
+                                ))}
+                              <span className="truncate">
+                                {lastMsg ? lastMsg.content : 'Belum ada pesan...'}
+                              </span>
                             </p>
                           </div>
                         </button>
@@ -1200,12 +1280,33 @@ export default function ChatPage() {
                                 </div>
                               )}
 
-                              <time className="mt-1 block text-right text-[10px] font-medium text-ink-muted">
-                                {new Date(item.createdAt).toLocaleTimeString('id-ID', {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </time>
+                              <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] font-medium text-ink-muted">
+                                <time>
+                                  {new Date(item.createdAt).toLocaleTimeString('id-ID', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </time>
+                                {isMe && item.mode !== 'bot' && (
+                                  <span
+                                    className={`inline-flex items-center gap-0.5 font-semibold ${
+                                      item.isRead ? 'text-primary' : 'text-ink-muted'
+                                    }`}
+                                  >
+                                    {item.isRead ? (
+                                      <>
+                                        <CheckCheck className="size-3" />
+                                        <span>Dibaca</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Check className="size-3" />
+                                        <span>Terkirim</span>
+                                      </>
+                                    )}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                         );
