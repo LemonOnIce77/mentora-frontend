@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
-import { Layers, BookOpen, AlertCircle, Loader2, Save, Search, Send, Sparkles, Clock } from 'lucide-react';
+import { Layers, BookOpen, AlertCircle, Loader2, Save, Search, Send, Clock } from 'lucide-react';
 import { X, Check, CheckCircle2, ArrowLeft } from '@/components/animated-icons';
 
 const FALLBACK_SKILLS = [
@@ -308,7 +308,7 @@ export default function SkillManagementPage() {
         {/* Header Title Card */}
         <div className="bg-surface rounded-3xl p-6 sm:p-8 border border-line shadow-soft-card mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-tint border border-primary-soft text-primary text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-tint border border-primary-border text-primary text-xs font-bold uppercase tracking-wider">
               <Layers className="w-3.5 h-3.5" />
               <span>KATALOG SKILL RESMI ({catalogSkills.length})</span>
             </div>
@@ -444,7 +444,7 @@ export default function SkillManagementPage() {
           </div>
 
           {/* Card 2: Skill yang Sudah Dikuasai */}
-          <div className="bg-surface rounded-3xl p-6 sm:p-7 border border-line/80 shadow-sm flex flex-col justify-between">
+          <div className="bg-surface rounded-3xl p-6 sm:p-7 border border-line shadow-soft-card flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-line mb-5">
                 <div className="flex items-center gap-2.5">
@@ -453,12 +453,12 @@ export default function SkillManagementPage() {
                     <p className="text-[11px] text-ink-muted">Keahlian yang dikuasai &amp; dapat diajarkan</p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-canvas text-ink-secondary text-xs font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-canvas text-ink-secondary border border-line text-xs font-bold">
                   {skillsPossessed.length} Dikuasai
                 </span>
               </div>
 
-              <div className="min-h-[92px] p-4 rounded-2xl bg-canvas/70 border border-line/70 mb-5">
+              <div className="min-h-[92px] p-4 rounded-2xl bg-canvas border border-line mb-5">
                 {skillsPossessed.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {skillsPossessed.map((skill) => (
@@ -538,12 +538,11 @@ export default function SkillManagementPage() {
         </div>
 
         {/* Usulkan Skill Baru ke Admin */}
-        <section className="bg-surface rounded-3xl p-6 sm:p-7 border border-line shadow-sm mb-8 space-y-4">
+        <section className="bg-surface rounded-3xl p-6 sm:p-7 border border-line shadow-soft-card mb-8 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" />
-                <span>Skill yang Kamu Cari Belum Ada? Usulkan ke Admin</span>
+              <h2 className="text-base font-bold text-ink">
+                Skill yang Kamu Cari Belum Ada? Usulkan ke Admin
               </h2>
               <p className="text-xs text-ink-muted mt-0.5 max-w-2xl">
                 Pilih apakah skill ini ingin kamu pelajari atau sudah kamu kuasai. Begitu disetujui Admin, skill langsung masuk katalog resmi <strong>dan otomatis terpasang ke profilmu</strong> tanpa perlu menambahkan ulang.
@@ -646,7 +645,7 @@ export default function SkillManagementPage() {
         </section>
 
         {/* Preferensi Pelaksanaan Sesi */}
-        <div className="bg-surface rounded-3xl p-6 sm:p-7 border border-line shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6 mb-8">
+        <div className="bg-surface rounded-3xl p-6 sm:p-7 border border-line shadow-soft-card flex flex-col sm:flex-row items-center justify-between gap-6 mb-8">
           <div>
             <h3 className="text-base font-bold text-ink">Preferensi Pelaksanaan Sesi Belajar</h3>
             <p className="text-xs text-ink-muted mt-0.5">
@@ -686,7 +685,7 @@ export default function SkillManagementPage() {
             type="button"
             onClick={handleSaveSkills}
             disabled={saving}
-            className="px-7 py-3 rounded-2xl action-primary text-xs font-bold shadow-md hover:shadow-lg transition flex items-center gap-2 disabled:opacity-60"
+            className="px-7 py-3 rounded-2xl action-primary text-xs font-bold shadow-xs transition flex items-center gap-2 disabled:opacity-60"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             <span>Simpan Perubahan Skill</span>

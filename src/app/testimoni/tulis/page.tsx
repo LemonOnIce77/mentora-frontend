@@ -217,7 +217,7 @@ export default function TulisUlasanPage() {
 
                 <div
                   role="status"
-                  className="p-4 rounded-xl bg-primary-tint border border-primary-soft text-sm text-primary-hover leading-relaxed"
+                  className="p-4 rounded-xl bg-primary-tint border border-primary-border text-sm text-primary-hover leading-relaxed"
                 >
                   {pesan}
                 </div>

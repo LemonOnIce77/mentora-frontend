@@ -79,7 +79,7 @@ export default async function LandingPage() {
                   More Skills<br />Brighter Friends
                 </div>
 
-                <div className="w-full max-w-[390px] rounded-[26px] border border-primary-soft bg-primary-soft px-7 py-6 text-primary shadow-soft-card -rotate-1">
+                <div className="w-full max-w-[390px] rounded-[26px] border border-primary-border bg-primary-soft px-7 py-6 text-primary shadow-soft-card -rotate-1">
                   <p className="max-w-60 text-lg font-bold leading-snug sm:text-xl">
                     Skill baru ini bisa jadi peluang besar nanti!
                   </p>

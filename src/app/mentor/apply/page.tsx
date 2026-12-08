@@ -238,7 +238,7 @@ export default function MentorApplyPage() {
 
         {/* Title Header Card */}
         <div className="bg-surface rounded-2xl sm:rounded-3xl p-5 sm:p-8 border border-line shadow-soft-card mb-6 sm:mb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-tint border border-primary-soft text-primary text-xs font-bold uppercase tracking-wider mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-tint border border-primary-border text-primary text-xs font-bold uppercase tracking-wider mb-2">
             <span>UPGRADE PERAN</span>
           </div>
           <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-ink tracking-tight">
@@ -441,7 +441,7 @@ export default function MentorApplyPage() {
               </div>
 
               {/* Info Point Callout */}
-              <div className="p-4 rounded-2xl bg-primary-tint border border-primary-soft text-xs text-ink-secondary flex items-start gap-2.5 leading-relaxed">
+              <div className="p-4 rounded-2xl bg-primary-tint border border-primary-border text-xs text-ink-secondary flex items-start gap-2.5 leading-relaxed">
                 <p>
                   Setelah diverifikasi, Anda akan memperoleh status{" "}
                   <span className="font-bold text-primary">

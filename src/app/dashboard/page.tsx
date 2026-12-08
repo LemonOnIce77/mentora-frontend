@@ -1154,7 +1154,7 @@ export default function DashboardPage() {
           pendingCount={pendingApps}
         />
 
-        <header className="border-b border-line/60 bg-gradient-to-b from-primary-soft/50 to-canvas">
+        <header className="border-b border-line bg-surface">
           <div className="mx-auto w-full max-w-7xl px-4 pt-8 pb-6 sm:px-6 md:pt-10 md:pb-7 lg:px-8">
             <p className="mb-2 text-xs font-bold tracking-[0.14em] text-primary uppercase">
               {user.role.toLowerCase() === "mentor" ||
@@ -1431,7 +1431,7 @@ export default function DashboardPage() {
               )}
 
               {bookingDay && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary-soft bg-primary-soft/50 px-5 py-3 text-sm text-ink-secondary">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary-border bg-primary-soft/50 px-5 py-3 text-sm text-ink-secondary">
                   <span>
                     Tanggal sesi pilihanmu:{" "}
                     <strong className="font-semibold text-ink">

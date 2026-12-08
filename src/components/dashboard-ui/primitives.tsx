@@ -122,7 +122,7 @@ export type BadgeVariant =
 
 const badgeVariantClasses: Record<BadgeVariant, string> = {
   outline: "border-line bg-canvas text-ink-secondary",
-  "primary-light": "border-primary-soft bg-primary-soft text-primary",
+  "primary-light": "border-primary-border bg-primary-soft text-primary",
   "success-light": "border-success-soft bg-success-tint text-success",
   "warning-light": "border-warning-border/70 bg-warning-tint text-warning",
   "destructive-light": "border-danger-soft bg-danger-tint text-danger",

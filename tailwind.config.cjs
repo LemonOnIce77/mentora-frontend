@@ -2,15 +2,18 @@ const canvas = "#F8F9FA";
 const surface = "#FFFFFF";
 const googleBlueDeep = "#1967D2";
 const blueSoft = "#E8F0FE";
-const blueTint = "#F3F7FE";
 const slate = "#5F6368";
 const cloudShadow = "#C4C6C7";
 
 /**
- * Mentora Color Architecture (60-30-10 Composition Rule):
- * - 60% Neutral Canvas & Surfaces: canvas (#F8F9FA), surface (#FFFFFF), line (#DADCE0), line-strong (#BDC1C6)
- * - 30% Ink & Hierarchy: ink (#202124), ink-secondary (#3C4043), ink-muted (#5F6368)
- * - 10% Brand Accent & Semantic Status: primary (#1967D2) + semantic success / warning / danger
+ * Mentora Official Google Material Color Palette (60-30-10 Rule):
+ * - 60% Google Grey Neutrals: canvas (#F8F9FA / Grey 50), surface (#FFFFFF), line (#DADCE0 / Grey 300), line-strong (#BDC1C6 / Grey 400)
+ * - 30% Google Ink Hierarchy: ink (#202124 / Grey 900), ink-secondary (#3C4043 / Grey 800), ink-muted (#5F6368 / Grey 700)
+ * - 10% Google 4-Color Accent & Semantic System:
+ *   - Google Blue (Primary): #1967D2 / #1A73E8 / #174EA6 / #E8F0FE (Blue 50)
+ *   - Google Green (Success): #137333 / #0D652D / #CEEAD6 / #E6F4EA
+ *   - Google Yellow (Warning/Rating): #B06000 / #FBBC04 / #F29900 / #FDD663 / #FEEFC3 / #FEF7E0
+ *   - Google Red (Danger): #C5221F / #A50E0E / #EA4335 / #FAD2CF / #FCE8E6
  *
  * @type {import("tailwindcss").Config}
  */
@@ -24,10 +27,11 @@ module.exports = {
       colors: {
         primary: {
           DEFAULT: googleBlueDeep,
-          hover: "#1557B0",
+          hover: "#174EA6",
           accent: "#1A73E8",
           soft: blueSoft,
-          tint: blueTint,
+          tint: blueSoft,
+          border: "#D2E3FC",
         },
         ink: {
           DEFAULT: "#202124",
@@ -42,25 +46,26 @@ module.exports = {
         "cloud-shadow": cloudShadow,
         success: {
           DEFAULT: "#137333",
-          hover: "#0F5C28",
+          hover: "#0D652D",
+          accent: "#1E8E3E",
           soft: "#CEEAD6",
-          tint: "#F4FBF6",
+          tint: "#E6F4EA",
         },
         danger: {
-          DEFAULT: "#A50E0E",
-          hover: "#840B0B",
+          DEFAULT: "#C5221F",
+          hover: "#A50E0E",
           accent: "#EA4335",
           soft: "#FAD2CF",
-          tint: "#FEF4F3",
+          tint: "#FCE8E6",
         },
         warning: {
-          DEFAULT: "#92400E",
-          accent: "#92400E",
+          DEFAULT: "#B06000",
+          accent: "#B06000",
           highlight: "#FBBC04",
-          stroke: "#D97706",
-          border: "#F5D061",
+          stroke: "#F29900",
+          border: "#FDD663",
           soft: "#FEEFC3",
-          tint: "#FFFAEB",
+          tint: "#FEF7E0",
         },
       },
       borderColor: ({ theme }) => ({ DEFAULT: theme("colors.line") }),

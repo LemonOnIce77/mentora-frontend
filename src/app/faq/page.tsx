@@ -193,7 +193,7 @@ export default function FAQPage() {
         <section className="border-b border-line bg-surface px-4 py-16 md:py-20">
           <div className="mx-auto max-w-5xl text-center">
 
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary-soft bg-primary-tint px-5 py-2 text-sm font-bold tracking-wide text-primary">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary-border bg-primary-tint px-5 py-2 text-sm font-bold tracking-wide text-primary">
               <CircleHelp size={17} />
               PUSAT BANTUAN & TANYA JAWAB
             </div>
@@ -322,7 +322,7 @@ export default function FAQPage() {
                             className={`overflow-hidden rounded-2xl border bg-surface transition-all duration-200 ${
                               isOpen
                                 ? 'border-primary/40 shadow-soft-card'
-                                : 'border-line shadow-2xs hover:border-primary-soft'
+                                : 'border-line shadow-2xs hover:border-primary-border'
                             }`}
                           >
                             <button
@@ -393,7 +393,7 @@ export default function FAQPage() {
 
         {/* BOTTOM CTA */}
         <section className="mx-auto max-w-7xl px-4 pb-16 md:pb-20">
-          <div className="flex flex-col items-center justify-between gap-7 rounded-3xl border border-primary-soft bg-primary-tint px-7 py-10 md:flex-row md:px-12 md:py-12">
+          <div className="flex flex-col items-center justify-between gap-7 rounded-3xl border border-primary-border bg-primary-tint px-7 py-10 md:flex-row md:px-12 md:py-12">
 
             <div className="max-w-2xl">
               <h2 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">

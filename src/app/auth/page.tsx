@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Star, AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Check, Loader2 } from "lucide-react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff } from "@/components/animated-icons";
 import MentoraLogo from "@/components/MentoraLogo";
 
@@ -213,7 +213,7 @@ function AuthContent() {
         <div className="space-y-5 pt-2">
           <div className="flex items-start gap-3.5">
             <div className="w-7 h-7 rounded-full bg-primary-soft text-primary flex items-center justify-center shrink-0 mt-0.5">
-              <Star className="w-4 h-4 fill-primary-accent" />
+              <Check className="w-3.5 h-3.5 stroke-[3]" />
             </div>
             <div>
               <h4 className="text-sm font-bold text-ink">
@@ -227,7 +227,7 @@ function AuthContent() {
 
           <div className="flex items-start gap-3.5">
             <div className="w-7 h-7 rounded-full bg-primary-soft text-primary flex items-center justify-center shrink-0 mt-0.5">
-              <Star className="w-4 h-4 fill-primary-accent" />
+              <Check className="w-3.5 h-3.5 stroke-[3]" />
             </div>
             <div>
               <h4 className="text-sm font-bold text-ink">
@@ -241,7 +241,7 @@ function AuthContent() {
 
           <div className="flex items-start gap-3.5">
             <div className="w-7 h-7 rounded-full bg-primary-soft text-primary flex items-center justify-center shrink-0 mt-0.5">
-              <Star className="w-4 h-4 fill-primary-accent" />
+              <Check className="w-3.5 h-3.5 stroke-[3]" />
             </div>
             <div>
               <h4 className="text-sm font-bold text-ink">
@@ -499,7 +499,7 @@ function AuthContent() {
           </form>
 
           {/* Notification Callout Banner */}
-          <div className="mt-6 p-3.5 rounded-2xl bg-primary-tint/70 border border-primary-soft/70 flex items-start gap-3 text-xs text-ink-secondary leading-relaxed">
+          <div className="mt-6 p-3.5 rounded-2xl bg-primary-tint/70 border border-primary-border flex items-start gap-3 text-xs text-ink-secondary leading-relaxed">
             <div className="w-4 h-4 rounded-full bg-primary text-white flex items-center justify-center shrink-0 mt-0.5 text-[10px]">
               ✓
             </div>
@@ -544,7 +544,7 @@ function AuthContent() {
 
 export default function AuthPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary-soft/40 via-canvas to-canvas flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-canvas flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 lg:px-8">
       <div className="w-full max-w-6xl mx-auto mb-4">
         <Link
           href="/"

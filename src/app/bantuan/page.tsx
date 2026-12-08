@@ -50,7 +50,7 @@ export default function BantuanPage() {
 
         {/* Hero */}
         <section className="border-b border-line bg-surface px-6 py-20 text-center">
-          <span className="inline-block rounded-full border border-primary-soft bg-primary-tint px-5 py-2 text-sm font-bold text-primary">
+          <span className="inline-block rounded-full border border-primary-border bg-primary-tint px-5 py-2 text-sm font-bold text-primary">
             PUSAT BANTUAN MENTORA
           </span>
 
@@ -125,7 +125,7 @@ export default function BantuanPage() {
 
         {/* Bottom CTA */}
         <section className="mx-auto max-w-7xl px-6 pb-16">
-          <div className="flex flex-col items-center justify-between gap-6 rounded-3xl border border-primary-soft bg-primary-tint p-10 md:flex-row">
+          <div className="flex flex-col items-center justify-between gap-6 rounded-3xl border border-primary-border bg-primary-tint p-10 md:flex-row">
             <div>
               <h2 className="text-2xl font-bold">
                 Belum menemukan jawaban?

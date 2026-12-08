@@ -497,7 +497,7 @@ export default function BookingModal({
         <div className="min-w-0 p-5 sm:p-6">
           {success ? (
             <div className="space-y-4 py-4 text-center animate-in zoom-in-95 duration-200">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl border border-primary-soft bg-primary-soft text-primary shadow-inner">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl border border-primary-border bg-primary-soft text-primary shadow-inner">
                 <CheckCircle2 className="h-9 w-9" />
               </div>
               <div>

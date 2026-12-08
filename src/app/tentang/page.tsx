@@ -71,7 +71,7 @@ export default function TentangPage() {
           </div>
 
           <div className="relative z-10 max-w-5xl mx-auto px-6 py-24 text-center">
-            <span className="inline-flex rounded-full border border-primary-soft bg-surface/85 px-5 py-2 text-sm font-bold text-primary mb-7">
+            <span className="inline-flex rounded-full border border-primary-border bg-surface/85 px-5 py-2 text-sm font-bold text-primary mb-7">
               TENTANG INISIATIF MENTORA
             </span>
 
@@ -93,13 +93,13 @@ export default function TentangPage() {
 
         <section id="visi-misi" aria-label="Visi dan misi Mentora" className="border-b border-line bg-surface px-4 py-14 sm:px-6 sm:py-20">
           <div className="mx-auto grid max-w-5xl items-start gap-10 md:grid-cols-2 md:gap-16">
-            <div className="rounded-3xl border border-primary-soft bg-primary-tint/70 p-6 sm:p-9 shadow-soft-card">
+            <div className="rounded-3xl border border-primary-border bg-primary-tint/70 p-6 sm:p-9 shadow-soft-card">
               <span className="inline-block rounded-full bg-primary px-3.5 py-1 text-xs font-bold text-white shadow-2xs">Visi Kami</span>
               <p className="mt-5 text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-ink">
                 Menciptakan ekosistem pembelajaran sebaya digital nomor satu di lingkungan perguruan tinggi,
                 di mana setiap mahasiswa memiliki akses setara untuk meningkatkan keahlian tanpa batasan biaya formalitas bimbingan belajar konvensional.
               </p>
-              <p className="mt-6 border-t border-primary-soft pt-4 text-xs font-semibold text-ink-muted">Kolaboratif · Aksesibel · Berkelanjutan</p>
+              <p className="mt-6 border-t border-primary-border pt-4 text-xs font-semibold text-ink-muted">Kolaboratif · Aksesibel · Berkelanjutan</p>
             </div>
             <div className="px-1 md:py-4">
               <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">Misi Kami</h2>
@@ -134,7 +134,7 @@ export default function TentangPage() {
                     key={index}
                     className="bg-surface p-6 rounded-3xl border border-line shadow-soft-card hover:shadow-cloud hover:-translate-y-1 transition-all duration-300"
                   >
-                    <div className="w-11 h-11 rounded-xl bg-primary-tint text-primary border border-primary-soft flex items-center justify-center mb-5">
+                    <div className="w-11 h-11 rounded-xl bg-primary-tint text-primary border border-primary-border flex items-center justify-center mb-5">
                       <IconComponent className="w-5 h-5" />
                     </div>
                     <h3 className="text-base font-bold text-ink mb-3">

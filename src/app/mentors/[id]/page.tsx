@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import BookingModal from '@/components/BookingModal';
-import { Award, BookOpen, Briefcase, Calendar, ExternalLink, Loader2, AlertCircle, Star } from 'lucide-react';
+import { Award, BookOpen, Calendar, ExternalLink, Loader2, AlertCircle, Star } from 'lucide-react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -251,7 +251,7 @@ export default function MentorDetailPage() {
         </div>
 
         <div className="bg-surface rounded-3xl border border-line shadow-soft-card overflow-hidden">
-          <div aria-hidden="true" className="h-36 border-b border-line bg-gradient-to-b from-primary-soft/55 to-primary-tint sm:h-44" />
+          <div aria-hidden="true" className="h-32 border-b border-line bg-canvas sm:h-36" />
 
           <div className="relative z-10 px-6 sm:px-8 pb-8">
             {/* Foto Profil & Badges Bar */}
@@ -330,7 +330,7 @@ export default function MentorDetailPage() {
                   <span>{mentor.domisili || 'Indonesia'}</span>
                 </span>
 
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-tint border border-primary-soft/60 font-semibold text-primary">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-tint border border-primary-border font-semibold text-primary">
                   <Calendar className="w-4 h-4 text-primary" />
                   <span>Mode: {mentor.modeSesi || 'Online / Fleksibel'}</span>
                 </span>
@@ -350,9 +350,8 @@ export default function MentorDetailPage() {
             {/* Pengalaman Mengajar & Portofolio */}
             <div className="py-6 border-b border-line space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-primary" />
-                  <span>Pengalaman Mengajar &amp; Mentoring</span>
+                <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider">
+                  Pengalaman Mengajar &amp; Mentoring
                 </h2>
                 {mentor.tahunPengalaman ? (
                   <span className="rounded-full border border-primary/25 bg-primary-soft px-3 py-1 text-[11px] font-bold text-primary">
@@ -609,7 +608,7 @@ export default function MentorDetailPage() {
                   </p>
                   {isOwnProfile ? (
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center gap-1.5 rounded-xl border border-primary-soft bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary">
+                      <span className="inline-flex items-center gap-1.5 rounded-xl border border-primary-border bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary">
                         <CheckCircle2 className="size-4" />
                         <span>Profil Kamu</span>
                       </span>

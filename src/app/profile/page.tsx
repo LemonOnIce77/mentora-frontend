@@ -236,7 +236,7 @@ export default function ProfilePage() {
                 className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl object-cover border border-line shadow-xs"
               />
             ) : (
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl bg-primary-soft text-primary border border-primary-soft flex items-center justify-center font-bold text-2xl sm:text-3xl shadow-2xs">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl bg-primary-soft text-primary border border-primary-border flex items-center justify-center font-bold text-2xl sm:text-3xl shadow-2xs">
                 {(namaPanggilan || namaLengkap || "M").charAt(0)}
               </div>
             )}

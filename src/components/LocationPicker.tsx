@@ -98,7 +98,7 @@ export default function LocationPicker({
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="status" aria-atomic="true" className={result ? 'relative isolate flex items-center justify-between gap-3 overflow-hidden rounded-xl border border-primary-soft bg-gradient-to-r from-canvas to-primary-tint px-4 py-4 sm:px-5' : 'sr-only'}>
+      <div role="status" aria-atomic="true" className={result ? 'relative isolate flex items-center justify-between gap-3 overflow-hidden rounded-xl border border-primary-border bg-primary-tint px-4 py-4 sm:px-5' : 'sr-only'}>
         {result && (
           <>
             <div className="min-w-0">
@@ -119,7 +119,7 @@ export default function LocationPicker({
             <span
               aria-hidden="true"
               className={`pointer-events-none grid size-12 shrink-0 place-items-center rounded-full border sm:size-16 ${
-                loading || errorMsg ? 'border-line text-subtle' : 'border-primary-soft text-primary-accent'
+                loading || errorMsg ? 'border-line text-subtle' : 'border-primary-border text-primary-accent'
               }`}
             >
               <span className="relative grid size-7 place-items-center rounded-full before:absolute before:inset-0 before:rounded-full before:bg-current before:opacity-15 sm:size-9">

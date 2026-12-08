@@ -3,7 +3,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Bot, Calendar, CheckCircle2, Loader2, Sparkles, Star, UserCheck, Video } from 'lucide-react';
+import { Bot, Calendar, CheckCircle2, Loader2, Star, UserCheck, Video } from 'lucide-react';
 import { ArrowLeft, Clock, MapPin, MessageCircle, Send, ShieldCheck } from '@/components/animated-icons';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -914,7 +914,7 @@ export default function ChatPage() {
                     <MessageCircle className="w-4 h-4 text-primary" />
                     <span>Daftar Percakapan</span>
                   </h2>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary-tint text-primary border border-primary-soft">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary-tint text-primary border border-primary-border">
                     {allRooms.length}
                   </span>
                 </div>
@@ -1159,7 +1159,7 @@ export default function ChatPage() {
                             <div
                               className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm leading-relaxed shadow-soft-card ${
                                 isMe
-                                  ? 'rounded-tr-xs border border-primary-soft bg-primary-tint text-ink'
+                                  ? 'rounded-tr-xs border border-primary-border bg-primary-tint text-ink'
                                   : isBot
                                     ? 'rounded-tl-xs border border-primary/25 bg-surface text-ink'
                                     : 'rounded-tl-xs border border-line bg-surface text-ink'
@@ -1271,9 +1271,8 @@ export default function ChatPage() {
 
                         {chatMode === 'bot' && (
                           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-primary">
-                              <Sparkles className="size-3.5" />
-                              <span>Sering ditanyakan:</span>
+                            <span className="shrink-0 text-[11px] font-bold text-primary">
+                              Sering ditanyakan:
                             </span>
                             {QUICK_FAQ_ITEMS.map((faq) => (
                               <button

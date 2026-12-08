@@ -349,7 +349,7 @@ export default function MatchingPage() {
         }}
       />
 
-      <header className="border-b border-line/60 bg-gradient-to-b from-primary-soft/50 to-canvas">
+      <header className="border-b border-line bg-surface">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-8 pb-6 sm:px-6 md:flex-row md:items-end md:justify-between md:pt-10 md:pb-7 lg:px-8">
           <div>
             <p className="mb-2 text-xs font-bold tracking-[0.14em] text-primary uppercase">
@@ -556,7 +556,7 @@ export default function MatchingPage() {
                   </p>
 
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-primary-soft bg-primary-soft px-3 py-1 text-xs font-extrabold text-primary">
+                    <span className="rounded-full border border-primary-border bg-primary-soft px-3 py-1 text-xs font-extrabold text-primary">
                       {partner.matchScore}% Match
                     </span>
                     <span

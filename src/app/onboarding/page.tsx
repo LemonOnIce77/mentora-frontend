@@ -397,7 +397,7 @@ export default function OnboardingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             {/* Left Column: Context & Guidelines */}
             <div className="lg:col-span-5 space-y-6">
-              <div className="inline-block px-3 py-1 rounded-full bg-primary-tint text-primary border border-primary-soft text-xs font-bold tracking-wider uppercase">
+              <div className="inline-block px-3 py-1 rounded-full bg-primary-tint text-primary border border-primary-border text-xs font-bold tracking-wider uppercase">
                 LANGKAH 1 DARI 2
               </div>
 
@@ -652,7 +652,7 @@ export default function OnboardingPage() {
             {/* Left Area: Skill Selectors */}
             <div className="lg:col-span-8 space-y-8">
               <div>
-                <div className="inline-block px-3 py-1 rounded-full bg-primary-tint text-primary border border-primary-soft text-xs font-bold tracking-wider uppercase mb-2">
+                <div className="inline-block px-3 py-1 rounded-full bg-primary-tint text-primary border border-primary-border text-xs font-bold tracking-wider uppercase mb-2">
                   PILIH AKTIVITAS KEMAMPUAN LEBIH CEPAT
                 </div>
                 <h1 className="text-3xl font-extrabold text-ink">

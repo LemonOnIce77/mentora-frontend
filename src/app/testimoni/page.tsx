@@ -157,11 +157,11 @@ export default function TestimoniPage() {
       <main className="flex-1">
 
         {/* HEADER */}
-        <section className="py-16 sm:py-20 border-b border-line bg-gradient-to-b from-primary-soft/45 to-canvas">
+        <section className="py-16 sm:py-20 border-b border-line bg-surface">
 
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-5">
 
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-tint text-primary border border-primary-soft text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-tint text-primary border border-primary-border text-xs font-bold uppercase tracking-wider">
 
 
               Cerita & Pengalaman Mahasiswa

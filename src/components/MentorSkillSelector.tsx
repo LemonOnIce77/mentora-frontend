@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Check, Sparkles, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 
 export const DEFAULT_REGISTERED_SKILLS = [
   "UI/UX Design",
@@ -116,13 +116,10 @@ export default function MentorSkillSelector({
 
       {/* Sync info from user profile */}
       {ownedSkills.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary-soft bg-primary-tint/50 px-3 py-2 text-[11px] text-ink-secondary">
-          <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="size-3.5 shrink-0 text-primary" />
-            <span>
-              Tersedia <strong>{ownedSkills.length}</strong> skill yang sudah kamu miliki di profil (
-              {ownedSkills.join(", ")}).
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary-border bg-primary-tint px-3 py-2 text-[11px] text-ink-secondary">
+          <span>
+            Tersedia <strong>{ownedSkills.length}</strong> skill yang sudah kamu miliki di profil (
+            {ownedSkills.join(", ")}).
           </span>
           {unselectedOwned.length > 0 && (
             <button

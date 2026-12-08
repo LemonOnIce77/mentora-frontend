@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Briefcase, CheckCircle2, ChevronRight, MapPin, MessageCircle, Navigation, Star, Video } from "lucide-react";
+import { CheckCircle2, ChevronRight, MapPin, MessageCircle, Navigation, Star, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BookingMentor } from "@/components/BookingModal";
 import { cleanInitials } from "./DashboardNavigation";
@@ -113,7 +113,7 @@ export default function MentorCard({
             className={cn(
               "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border",
               own
-                ? "border-primary-soft bg-primary-soft text-primary"
+                ? "border-primary-border bg-primary-soft text-primary"
                 : "border-success-soft bg-success-tint text-success",
             )}
           >
@@ -154,10 +154,9 @@ export default function MentorCard({
 
         {/* Pengalaman Mengajar / Bio */}
         {mentor.pengalamanMengajar ? (
-          <div className="mt-3 rounded-xl border border-line/70 bg-canvas/70 px-3 py-2">
-            <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-primary">
-              <Briefcase className="size-3" />
-              <span>Pengalaman Mengajar</span>
+          <div className="mt-3 rounded-xl border border-line bg-canvas px-3 py-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
+              Pengalaman Mengajar
             </p>
             <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
               {mentor.pengalamanMengajar}
@@ -176,7 +175,7 @@ export default function MentorCard({
             {skills.map((s) => (
               <span
                 key={s}
-                className="inline-flex items-center rounded-lg border border-line/70 bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-secondary transition-colors group-hover:border-primary-soft group-hover:bg-primary-soft/40 group-hover:text-primary"
+                className="inline-flex items-center rounded-lg border border-line/70 bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-secondary transition-colors group-hover:border-primary-border group-hover:bg-primary-soft/40 group-hover:text-primary"
               >
                 <span>{s}</span>
               </span>

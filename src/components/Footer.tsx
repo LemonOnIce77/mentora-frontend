@@ -53,7 +53,7 @@ export default function Footer({ workspace = false }: { workspace?: boolean }) {
     );
   }
   return (
-    <footer className="mt-auto border-t border-line bg-primary-soft/50 text-ink">
+    <footer className="mt-auto border-t border-line bg-surface text-ink">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 py-10 sm:py-12 lg:grid-cols-[1.5fr_1fr_1fr] lg:gap-14">
           <div className="col-span-2 lg:col-span-1">
