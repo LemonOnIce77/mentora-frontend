@@ -351,3 +351,22 @@ model skill_requests {
   @@index([status], map: "skill_requests_status_index")
   @@index([requested_by_id], map: "skill_requests_user_index")
 }
+
+model testimonials {
+  id                 BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id            BigInt?  @db.UnsignedBigInt
+  nama               String   @db.VarChar(255)
+  peran              String   @default("Mentee") @db.VarChar(32)
+  kampus             String?  @db.VarChar(255)
+  prodi              String?  @db.VarChar(255)
+  nama_mentor        String   @db.VarChar(255)
+  keahlian           String   @db.VarChar(255)
+  rating             Int
+  ulasan             String   @db.Text
+  hasil              String?  @db.VarChar(255)
+  sesi_terverifikasi Boolean  @default(false)
+  created_at         DateTime @default(now()) @db.Timestamp(0)
+
+  @@index([peran], map: "testimonials_peran_index")
+  @@index([created_at], map: "testimonials_created_at_index")
+}
