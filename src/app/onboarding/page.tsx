@@ -11,6 +11,12 @@ import { Camera, Info, Lightbulb, Loader2, MapPin, Search } from "lucide-react";
 import { ArrowRight, ArrowLeft, Check, CheckCircle2, Upload } from "@/components/animated-icons";
 import ShopeeLocationModal from "@/components/ShopeeLocationModal";
 import BirthDatePicker from "@/components/BirthDatePicker";
+import SearchableCombobox from "@/components/SearchableCombobox";
+import {
+  PRODI_OPTIONS,
+  SEMESTER_OPTIONS,
+  UNIVERSITY_OPTIONS,
+} from "@/lib/academic-options";
 
 const PRESET_SKILLS = [
   "UI/UX Design",
@@ -515,44 +521,53 @@ export default function OnboardingPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-ink-secondary mb-1">
+                    <label
+                      htmlFor="onboarding-universitas"
+                      className="block text-xs font-bold text-ink-secondary mb-1"
+                    >
                       Universitas <span className="text-danger">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <SearchableCombobox
+                      id="onboarding-universitas"
                       value={universitas}
-                      onChange={(e) => setUniversitas(e.target.value)}
-                      placeholder="mis. Universitas Telkom"
+                      onChange={setUniversitas}
+                      options={UNIVERSITY_OPTIONS}
+                      placeholder="Pilih atau ketik universitas..."
                       required
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-line text-sm focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-ink-secondary mb-1">
+                    <label
+                      htmlFor="onboarding-prodi"
+                      className="block text-xs font-bold text-ink-secondary mb-1"
+                    >
                       Program Studi <span className="text-danger">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <SearchableCombobox
+                      id="onboarding-prodi"
                       value={prodi}
-                      onChange={(e) => setProdi(e.target.value)}
-                      placeholder="mis. Desain Komunikasi Visual"
+                      onChange={setProdi}
+                      options={PRODI_OPTIONS}
+                      placeholder="Pilih atau ketik program studi..."
                       required
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-line text-sm focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-ink-secondary mb-1">
+                    <label
+                      htmlFor="onboarding-semester"
+                      className="block text-xs font-bold text-ink-secondary mb-1"
+                    >
                       Semester <span className="text-danger">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <SearchableCombobox
+                      id="onboarding-semester"
                       value={semester}
-                      onChange={(e) => setSemester(e.target.value)}
-                      placeholder="mis. 4 (Semester Empat)"
+                      onChange={setSemester}
+                      options={SEMESTER_OPTIONS}
+                      placeholder="Pilih atau ketik semester (mis. 4)"
                       required
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-line text-sm focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
                     />
                   </div>
 

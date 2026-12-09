@@ -44,6 +44,12 @@ import MentorSkillSelector, {
 } from "@/components/MentorSkillSelector";
 import ShopeeLocationModal from "@/components/ShopeeLocationModal";
 import SkillFilterSelect from "@/components/SkillFilterSelect";
+import SearchableCombobox from "@/components/SearchableCombobox";
+import {
+  PRODI_OPTIONS,
+  SEMESTER_OPTIONS,
+  UNIVERSITY_OPTIONS,
+} from "@/lib/academic-options";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import BookingModal, { BookingMentor } from "@/components/BookingModal";
@@ -2144,18 +2150,19 @@ export default function DashboardPage() {
                       >
                         Universitas
                       </label>
-                      <input
+                      <SearchableCombobox
                         id="profile-universitas"
-                        type="text"
                         disabled={!editProfileMode}
                         value={profileForm.universitas}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setProfileForm({
                             ...profileForm,
-                            universitas: e.target.value,
+                            universitas: val,
                           })
                         }
-                        className="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-accent/20 disabled:bg-surface/60 disabled:text-ink-secondary"
+                        options={UNIVERSITY_OPTIONS}
+                        placeholder="Pilih atau ketik universitas..."
+                        inputClassName="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-accent/20 disabled:bg-surface/60 disabled:text-ink-secondary"
                       />
                     </div>
 
@@ -2166,18 +2173,19 @@ export default function DashboardPage() {
                       >
                         Program Studi
                       </label>
-                      <input
+                      <SearchableCombobox
                         id="profile-prodi"
-                        type="text"
                         disabled={!editProfileMode}
                         value={profileForm.prodi}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setProfileForm({
                             ...profileForm,
-                            prodi: e.target.value,
+                            prodi: val,
                           })
                         }
-                        className="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-accent/20 disabled:bg-surface/60 disabled:text-ink-secondary"
+                        options={PRODI_OPTIONS}
+                        placeholder="Pilih atau ketik program studi..."
+                        inputClassName="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-accent/20 disabled:bg-surface/60 disabled:text-ink-secondary"
                       />
                     </div>
 
@@ -2188,18 +2196,19 @@ export default function DashboardPage() {
                       >
                         Semester
                       </label>
-                      <input
+                      <SearchableCombobox
                         id="profile-semester"
-                        type="text"
                         disabled={!editProfileMode}
                         value={profileForm.semester}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setProfileForm({
                             ...profileForm,
-                            semester: e.target.value,
+                            semester: val,
                           })
                         }
-                        className="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-accent/20 disabled:bg-surface/60 disabled:text-ink-secondary"
+                        options={SEMESTER_OPTIONS}
+                        placeholder="Pilih atau ketik semester..."
+                        inputClassName="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-accent/20 disabled:bg-surface/60 disabled:text-ink-secondary"
                       />
                     </div>
                   </div>

@@ -17,6 +17,12 @@ import {
 } from "@/components/animated-icons";
 import LocationPicker from "@/components/LocationPicker";
 import ShopeeLocationModal from "@/components/ShopeeLocationModal";
+import SearchableCombobox from "@/components/SearchableCombobox";
+import {
+  PRODI_OPTIONS,
+  SEMESTER_OPTIONS,
+  UNIVERSITY_OPTIONS,
+} from "@/lib/academic-options";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -362,41 +368,53 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-ink-secondary mb-1.5">
+              <label
+                htmlFor="profile-page-universitas"
+                className="block text-xs font-bold text-ink-secondary mb-1.5"
+              >
                 Universitas
               </label>
-              <input
-                type="text"
+              <SearchableCombobox
+                id="profile-page-universitas"
                 value={universitas}
-                onChange={(e) => setUniversitas(e.target.value)}
-                placeholder="mis. Universitas Telkom"
-                className="w-full px-4 py-2.5 rounded-xl border border-line text-sm text-ink focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
+                onChange={setUniversitas}
+                options={UNIVERSITY_OPTIONS}
+                placeholder="Pilih atau ketik universitas..."
+                inputClassName="w-full px-4 py-2.5 rounded-xl border border-line bg-surface text-sm text-ink placeholder:text-ink-muted focus:ring-2 focus:ring-primary-accent/20 focus:border-primary focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-ink-secondary mb-1.5">
+              <label
+                htmlFor="profile-page-prodi"
+                className="block text-xs font-bold text-ink-secondary mb-1.5"
+              >
                 Program Studi
               </label>
-              <input
-                type="text"
+              <SearchableCombobox
+                id="profile-page-prodi"
                 value={prodi}
-                onChange={(e) => setProdi(e.target.value)}
-                placeholder="mis. S1 Sistem Informasi"
-                className="w-full px-4 py-2.5 rounded-xl border border-line text-sm text-ink focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
+                onChange={setProdi}
+                options={PRODI_OPTIONS}
+                placeholder="Pilih atau ketik program studi..."
+                inputClassName="w-full px-4 py-2.5 rounded-xl border border-line bg-surface text-sm text-ink placeholder:text-ink-muted focus:ring-2 focus:ring-primary-accent/20 focus:border-primary focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-ink-secondary mb-1.5">
+              <label
+                htmlFor="profile-page-semester"
+                className="block text-xs font-bold text-ink-secondary mb-1.5"
+              >
                 Semester
               </label>
-              <input
-                type="text"
+              <SearchableCombobox
+                id="profile-page-semester"
                 value={semester}
-                onChange={(e) => setSemester(e.target.value)}
-                placeholder="mis. 5 (Ganjil)"
-                className="w-full px-4 py-2.5 rounded-xl border border-line text-sm text-ink focus:ring-2 focus:ring-primary-accent/20 focus:border-primary outline-none"
+                onChange={setSemester}
+                options={SEMESTER_OPTIONS}
+                placeholder="Pilih atau ketik semester (mis. 5)"
+                inputClassName="w-full px-4 py-2.5 rounded-xl border border-line bg-surface text-sm text-ink placeholder:text-ink-muted focus:ring-2 focus:ring-primary-accent/20 focus:border-primary focus:outline-none"
               />
             </div>
 
