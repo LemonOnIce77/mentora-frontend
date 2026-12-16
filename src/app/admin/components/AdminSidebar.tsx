@@ -256,7 +256,7 @@ export default function AdminSidebar({
       {/* Desktop Sidebar Rail */}
       <aside
         aria-label="Menu utama administrator"
-        className={`hidden lg:flex lg:shrink-0 lg:flex-col border-r border-line bg-surface transition-[width] duration-200 ${
+        className={`hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:shrink-0 lg:flex-col border-r border-line bg-surface transition-[width] duration-200 ${
           collapsed ? "lg:w-[72px]" : "lg:w-[252px]"
         }`}
       >
