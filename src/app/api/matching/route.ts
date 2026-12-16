@@ -147,6 +147,14 @@ export async function GET(req: NextRequest) {
       const candLng = Number(cand.longitude ?? userLng + (idx + 1) * 0.002);
       const dist = haversine(userLat, userLng, candLat, candLng);
 
+      const prioritizeMatches = (all: string[], matched: string[]) => {
+        const matchedLower = new Set(matched.map((item) => item.toLowerCase()));
+        return [
+          ...matched,
+          ...all.filter((item) => !matchedLower.has(item.toLowerCase())),
+        ];
+      };
+
       return {
         id: String(cand.id),
         namaLengkap: cand.nama_lengkap || cand.namaLengkap || 'Mahasiswa',
@@ -163,8 +171,8 @@ export async function GET(req: NextRequest) {
         longitude: candLng,
         distanceKm: dist,
         modeSesi: cand.mode_sesi || cand.modeSesi || 'Fleksibel',
-        skillsDitawarkan: theyTeachMe.length ? theyTeachMe : cTeach,
-        skillsDibutuhkan: iTeachThem.length ? iTeachThem : cLearn,
+        skillsDitawarkan: prioritizeMatches(cTeach, theyTeachMe),
+        skillsDibutuhkan: prioritizeMatches(cLearn, iTeachThem),
       };
     });
 

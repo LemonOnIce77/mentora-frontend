@@ -55,6 +55,7 @@ export default function SkillManagementPage() {
   const [skillsToLearn, setSkillsToLearn] = useState<string[]>([]);
   const [skillsPossessed, setSkillsPossessed] = useState<string[]>([]);
   const [modeSesi, setModeSesi] = useState<'Online' | 'Offline' | 'Fleksibel'>('Online');
+  const [isMentorAccount, setIsMentorAccount] = useState(false);
 
   // Search filter for official catalog
   const [learnSearch, setLearnSearch] = useState('');
@@ -100,6 +101,10 @@ export default function SkillManagementPage() {
         if (data.user.modeSesi) {
           setModeSesi(data.user.modeSesi);
         }
+        setIsMentorAccount(
+          String(data.user.role || '').toLowerCase() === 'mentor' ||
+            data.user.statusMentor === 'APPROVED',
+        );
 
         const rawList = Array.isArray(data.user.skills) ? data.user.skills : [];
         rawList.forEach((s: any) => {
@@ -116,14 +121,18 @@ export default function SkillManagementPage() {
       if (profileSkillsRes && profileSkillsRes.ok) {
         try {
           const ps = await profileSkillsRes.json();
-          (ps?.skillsToLearn || []).forEach((s: any) => {
-            const name = String(s?.namaSkill || s?.nama_skill || (typeof s === 'string' ? s : '')).trim();
-            if (name) learnSet.add(name);
-          });
-          (ps?.skillsPossessed || []).forEach((s: any) => {
-            const name = String(s?.namaSkill || s?.nama_skill || (typeof s === 'string' ? s : '')).trim();
-            if (name) teachSet.add(name);
-          });
+          if (ps?.success) {
+            learnSet.clear();
+            teachSet.clear();
+            (ps.skillsToLearn || []).forEach((s: any) => {
+              const name = String(s?.namaSkill || s?.nama_skill || (typeof s === 'string' ? s : '')).trim();
+              if (name) learnSet.add(name);
+            });
+            (ps.skillsPossessed || []).forEach((s: any) => {
+              const name = String(s?.namaSkill || s?.nama_skill || (typeof s === 'string' ? s : '')).trim();
+              if (name) teachSet.add(name);
+            });
+          }
         } catch {
           // ignore
         }
@@ -204,8 +213,9 @@ export default function SkillManagementPage() {
   };
 
   const handleSaveSkills = async () => {
-    if (skillsToLearn.length === 0) {
+    if (skillsToLearn.length === 0 && !(isMentorAccount && skillsPossessed.length > 0)) {
       setErrorMsg('Pilih minimal 1 skill yang ingin kamu pelajari.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
@@ -224,16 +234,20 @@ export default function SkillManagementPage() {
         }),
       });
 
+      const d = await res.json().catch(() => ({}));
       if (res.ok) {
+        await fetchUserSkills();
         window.dispatchEvent(new Event('profile-updated'));
+        router.refresh();
         setSuccessMsg('Data keahlian berhasil diperbarui dan tersimpan ke profil.');
         setTimeout(() => setSuccessMsg(''), 4000);
       } else {
-        const d = await res.json();
         setErrorMsg(d.message || 'Gagal menyimpan perubahan.');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch {
       setErrorMsg('Terjadi kendala koneksi server.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSaving(false);
     }

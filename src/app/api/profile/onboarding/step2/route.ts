@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { getAuthUser } from '@/lib/auth';
+import { getAuthUser, getUserSkills } from '@/lib/auth';
 import {
   buildFormattedSkills,
   saveVaultProfileToResponse,
@@ -63,61 +63,85 @@ export async function POST(req: NextRequest) {
 
     const learnSkills = normalizeSkills(skillsToLearn);
     const possessedSkills = normalizeSkills(skillsPossessed);
+    const isVerifiedMentor =
+      (authUser.role || '').toLowerCase() === 'mentor' ||
+      authUser.statusMentor === 'APPROVED';
 
-    if (!learnSkills.length) {
+    if (!learnSkills.length && !(isVerifiedMentor && possessedSkills.length > 0) && !(authUser.onboardingCompleted && possessedSkills.length > 0)) {
       return NextResponse.json(
         { message: 'Pilih minimal satu skill yang ingin dipelajari.' },
         { status: 422 }
       );
     }
 
-    try {
-      await prisma.$transaction(async (tx: any) => {
-        await tx.user_skills.deleteMany({
-          where: { user_id: userId },
-        });
+    const now = new Date();
+    await prisma.$transaction(async (tx: any) => {
+      await tx.user_skills.deleteMany({
+        where: { user_id: userId },
+      });
 
-        const officialSkills = await tx.skills.findMany();
-        const skillByLower = new Map<string, any>();
-        for (const s of officialSkills) {
-          skillByLower.set(String(s.nama_skill).trim().toLowerCase(), s);
-        }
+      const officialSkills = await tx.skills.findMany();
+      const skillByLower = new Map<string, any>();
+      for (const s of officialSkills) {
+        skillByLower.set(String(s.nama_skill).trim().toLowerCase(), s);
+      }
 
-        const saveSkills = async (
-          skillNames: string[],
-          skillType: SkillType,
-          level: SkillLevel
-        ) => {
-          for (const name of skillNames) {
-            const skill = skillByLower.get(name.trim().toLowerCase());
-            if (!skill) continue; // Hanya skill dari katalog resmi Admin yang tersimpan
-            await tx.user_skills.create({
-              data: {
-                user_id: userId,
-                skill_id: skill.id,
-                type: skillType,
-                level: level,
+      const saveSkills = async (
+        skillNames: string[],
+        skillType: SkillType,
+        level: SkillLevel
+      ) => {
+        const insertedIds = new Set<string>();
+        for (const name of skillNames) {
+          let skill = skillByLower.get(name.trim().toLowerCase());
+          if (!skill) {
+            skill = await tx.skills.upsert({
+              where: { nama_skill: name.trim() },
+              update: {},
+              create: {
+                nama_skill: name.trim(),
+                kategori: 'Umum',
+                deskripsi: `Keahlian ${name.trim()}`,
+                created_at: now,
+                updated_at: now,
               },
             });
+            skillByLower.set(name.trim().toLowerCase(), skill);
           }
-        };
+          const sid = String(skill.id);
+          if (insertedIds.has(sid)) continue;
+          insertedIds.add(sid);
+          await tx.user_skills.create({
+            data: {
+              user_id: userId,
+              skill_id: skill.id,
+              type: skillType,
+              level: level,
+              created_at: now,
+              updated_at: now,
+            },
+          });
+        }
+      };
 
-        await saveSkills(learnSkills, 'learn', 'pemula');
-        await saveSkills(possessedSkills, 'teach', 'menengah');
+      await saveSkills(learnSkills, 'learn', 'pemula');
+      await saveSkills(possessedSkills, 'teach', 'menengah');
 
-        await tx.users.update({
-          where: { id: userId },
-          data: {
-            mode_sesi: modeSesi,
-            onboarding_completed: true,
-          },
-        });
+      await tx.users.update({
+        where: { id: userId },
+        data: {
+          mode_sesi: modeSesi,
+          onboarding_completed: true,
+          updated_at: now,
+        },
       });
-    } catch (txErr) {
-      console.warn('Database offline during step 2 onboarding, using runtime & vault fallback:', txErr);
-    }
+    });
 
-    const formattedSkills = buildFormattedSkills(learnSkills, possessedSkills);
+    const dbSkills = await getUserSkills(userId).catch(() =>
+      buildFormattedSkills(learnSkills, possessedSkills),
+    );
+    const formattedSkills =
+      dbSkills.length > 0 ? dbSkills : buildFormattedSkills(learnSkills, possessedSkills);
 
     const currentSession = {
       ...authUser,

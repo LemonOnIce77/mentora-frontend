@@ -7,9 +7,11 @@ import {
   BookedSessionRecord,
   OFFLINE_LOCATION_OPTIONS,
   ONLINE_PLATFORM_OPTIONS,
+  formatFlexibleLocations,
   hasTimeOverlap,
   isActiveBooking,
   loadStoredAvailabilitySlots,
+  parseFlexibleLocations,
   saveStoredAvailabilitySlots,
 } from "@/lib/mentor-schedules";
 import {
@@ -54,7 +56,10 @@ export default function AvailabilityManager({
   const [jamMulai, setJamMulai] = useState("10:00");
   const [jamSelesai, setJamSelesai] = useState("11:30");
   const [metode, setMetode] = useState<"Online" | "Offline" | "Fleksibel">("Online");
-  const [lokasiDefault, setLokasiDefault] = useState<string>(ONLINE_PLATFORM_OPTIONS[0].value);
+  const [lokasiOnline, setLokasiOnline] = useState<string>(ONLINE_PLATFORM_OPTIONS[0].value);
+  const [customOnlineLokasi, setCustomOnlineLokasi] = useState("");
+  const [lokasiOffline, setLokasiOffline] = useState<string>(OFFLINE_LOCATION_OPTIONS[0].value);
+  const [customOfflineLokasi, setCustomOfflineLokasi] = useState("");
   const [catatan, setCatatan] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -108,18 +113,18 @@ export default function AvailabilityManager({
     setJamMulai("10:00");
     setJamSelesai("11:30");
     setMetode("Online");
-    setLokasiDefault(ONLINE_PLATFORM_OPTIONS[0].value);
+    setLokasiOnline(ONLINE_PLATFORM_OPTIONS[0].value);
+    setCustomOnlineLokasi("");
+    setLokasiOffline(OFFLINE_LOCATION_OPTIONS[0].value);
+    setCustomOfflineLokasi("");
     setCatatan("");
     setErrorMsg("");
   };
 
   const handleMethodSelect = (m: "Online" | "Offline" | "Fleksibel") => {
     setMetode(m);
-    if (m === "Offline") {
-      setLokasiDefault(OFFLINE_LOCATION_OPTIONS[0].value);
-    } else {
-      setLokasiDefault(ONLINE_PLATFORM_OPTIONS[0].value);
-    }
+    if (!lokasiOnline) setLokasiOnline(ONLINE_PLATFORM_OPTIONS[0].value);
+    if (!lokasiOffline) setLokasiOffline(OFFLINE_LOCATION_OPTIONS[0].value);
   };
 
   const handleSaveSlot = async (e: React.FormEvent) => {
@@ -136,6 +141,27 @@ export default function AvailabilityManager({
       setErrorMsg("Jam selesai harus lebih akhir daripada jam mulai.");
       return;
     }
+
+    const resolvedOnline =
+      lokasiOnline === "__custom__" ? customOnlineLokasi.trim() : lokasiOnline.trim();
+    const resolvedOffline =
+      lokasiOffline === "__custom__" ? customOfflineLokasi.trim() : lokasiOffline.trim();
+
+    if ((metode === "Online" || metode === "Fleksibel") && !resolvedOnline) {
+      setErrorMsg("Pilih platform atau isi tautan online terlebih dahulu.");
+      return;
+    }
+    if ((metode === "Offline" || metode === "Fleksibel") && !resolvedOffline) {
+      setErrorMsg("Pilih atau isi lokasi tatap muka terlebih dahulu.");
+      return;
+    }
+
+    const resolvedLokasiDefault =
+      metode === "Online"
+        ? resolvedOnline
+        : metode === "Offline"
+          ? resolvedOffline
+          : formatFlexibleLocations(resolvedOnline, resolvedOffline);
 
     const overlap = slots.find(
       (s) =>
@@ -161,7 +187,7 @@ export default function AvailabilityManager({
             jamMulai,
             jamSelesai,
             metode,
-            lokasiDefault,
+            lokasiDefault: resolvedLokasiDefault,
             catatan: catatan.trim(),
           }),
         });
@@ -178,7 +204,7 @@ export default function AvailabilityManager({
           jamMulai,
           jamSelesai,
           metode,
-          lokasiDefault,
+          lokasiDefault: resolvedLokasiDefault,
           catatan: catatan.trim(),
         };
         persistMentorSlots(slots.map((s) => (s.id === editingId ? savedSlot : s)));
@@ -196,7 +222,7 @@ export default function AvailabilityManager({
         jamMulai,
         jamSelesai,
         metode,
-        lokasiDefault,
+        lokasiDefault: resolvedLokasiDefault,
         catatan: catatan.trim() || "Slot terbuka untuk mentoring 1-on-1",
       };
 
@@ -221,13 +247,59 @@ export default function AvailabilityManager({
     }
   };
 
+  const applyPresetOrCustomOnline = (val: string) => {
+    const clean = val.trim();
+    const matched = ONLINE_PLATFORM_OPTIONS.find(
+      (o) => o.value !== "__custom__" && o.value.toLowerCase() === clean.toLowerCase(),
+    );
+    if (matched) {
+      setLokasiOnline(matched.value);
+      setCustomOnlineLokasi("");
+    } else if (clean) {
+      setLokasiOnline("__custom__");
+      setCustomOnlineLokasi(clean);
+    } else {
+      setLokasiOnline(ONLINE_PLATFORM_OPTIONS[0].value);
+      setCustomOnlineLokasi("");
+    }
+  };
+
+  const applyPresetOrCustomOffline = (val: string) => {
+    const clean = val.trim();
+    const matched = OFFLINE_LOCATION_OPTIONS.find(
+      (o) => o.value !== "__custom__" && o.value.toLowerCase() === clean.toLowerCase(),
+    );
+    if (matched) {
+      setLokasiOffline(matched.value);
+      setCustomOfflineLokasi("");
+    } else if (clean) {
+      setLokasiOffline("__custom__");
+      setCustomOfflineLokasi(clean);
+    } else {
+      setLokasiOffline(OFFLINE_LOCATION_OPTIONS[0].value);
+      setCustomOfflineLokasi("");
+    }
+  };
+
   const handleEdit = (slot: AvailabilitySlot) => {
     setEditingId(slot.id);
     setTanggal(slot.tanggal);
     setJamMulai(slot.jamMulai);
     setJamSelesai(slot.jamSelesai);
     setMetode(slot.metode);
-    setLokasiDefault(slot.lokasiDefault);
+    if (slot.metode === "Fleksibel") {
+      const parsed = parseFlexibleLocations(slot.lokasiDefault);
+      applyPresetOrCustomOnline(parsed.online);
+      applyPresetOrCustomOffline(parsed.offline);
+    } else if (slot.metode === "Offline") {
+      applyPresetOrCustomOffline(slot.lokasiDefault);
+      setLokasiOnline(ONLINE_PLATFORM_OPTIONS[0].value);
+      setCustomOnlineLokasi("");
+    } else {
+      applyPresetOrCustomOnline(slot.lokasiDefault);
+      setLokasiOffline(OFFLINE_LOCATION_OPTIONS[0].value);
+      setCustomOfflineLokasi("");
+    }
     setCatatan(slot.catatan || "");
     setErrorMsg("");
     setSuccessMsg("");
@@ -275,11 +347,6 @@ export default function AvailabilityManager({
     Date.parse(`${slot.tanggal}T${slot.jamMulai}+07:00`) <= Date.now();
 
   const activeSlotsCount = slots.filter((s) => !isSlotPast(s)).length;
-
-  const locationChoices =
-    metode === "Offline"
-      ? OFFLINE_LOCATION_OPTIONS.filter((o) => o.value !== "__custom__")
-      : ONLINE_PLATFORM_OPTIONS.filter((o) => o.value !== "__custom__");
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -385,22 +452,71 @@ export default function AvailabilityManager({
           </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-xs font-bold text-ink-secondary">
-            {metode === "Offline" ? "Pilihan Lokasi Tatap Muka" : "Pilihan Platform Online"}
-          </label>
-          <select
-            value={lokasiDefault}
-            onChange={(e) => setLokasiDefault(e.target.value)}
-            className="w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink outline-none focus:border-primary"
-          >
-            {locationChoices.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        {(metode === "Online" || metode === "Fleksibel") && (
+          <div className="space-y-2">
+            <label
+              htmlFor="availability-online-select"
+              className="block text-xs font-bold text-ink-secondary"
+            >
+              Pilihan Platform Online
+            </label>
+            <select
+              id="availability-online-select"
+              value={lokasiOnline}
+              onChange={(e) => setLokasiOnline(e.target.value)}
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink outline-none focus:border-primary"
+            >
+              {ONLINE_PLATFORM_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            {lokasiOnline === "__custom__" && (
+              <input
+                type="text"
+                value={customOnlineLokasi}
+                onChange={(e) => setCustomOnlineLokasi(e.target.value)}
+                placeholder="mis. https://meet.google.com/... atau Discord"
+                required
+                className="w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-xs text-ink outline-none focus:border-primary"
+              />
+            )}
+          </div>
+        )}
+
+        {(metode === "Offline" || metode === "Fleksibel") && (
+          <div className="space-y-2">
+            <label
+              htmlFor="availability-offline-select"
+              className="block text-xs font-bold text-ink-secondary"
+            >
+              Pilihan Lokasi Tatap Muka (Offline)
+            </label>
+            <select
+              id="availability-offline-select"
+              value={lokasiOffline}
+              onChange={(e) => setLokasiOffline(e.target.value)}
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink outline-none focus:border-primary"
+            >
+              {OFFLINE_LOCATION_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            {lokasiOffline === "__custom__" && (
+              <input
+                type="text"
+                value={customOfflineLokasi}
+                onChange={(e) => setCustomOfflineLokasi(e.target.value)}
+                placeholder="mis. Gedung Deli Lt. 2 / Kafe Area Kampus"
+                required
+                className="w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-xs text-ink outline-none focus:border-primary"
+              />
+            )}
+          </div>
+        )}
 
         <div>
           <label className="mb-1 block text-xs font-bold text-ink-secondary">

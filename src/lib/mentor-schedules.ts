@@ -58,6 +58,41 @@ export const OFFLINE_LOCATION_OPTIONS = [
   { value: "__custom__", label: "Lokasi Lainnya (Isi Sendiri)" },
 ] as const;
 
+export function formatFlexibleLocations(onlineLoc: string, offlineLoc: string): string {
+  const cleanOnline = onlineLoc.trim() || ONLINE_PLATFORM_OPTIONS[0].value;
+  const cleanOffline = offlineLoc.trim() || OFFLINE_LOCATION_OPTIONS[0].value;
+  return `Online: ${cleanOnline} | Offline: ${cleanOffline}`;
+}
+
+export function parseFlexibleLocations(lokasiDefault?: string | null): {
+  online: string;
+  offline: string;
+} {
+  const defaultOnline = ONLINE_PLATFORM_OPTIONS[0].value;
+  const defaultOffline = OFFLINE_LOCATION_OPTIONS[0].value;
+  const raw = String(lokasiDefault || "").trim();
+  if (!raw) {
+    return { online: defaultOnline, offline: defaultOffline };
+  }
+
+  const structured = /^Online:\s*(.*?)\s*\|\s*Offline:\s*(.*)$/i.exec(raw);
+  if (structured) {
+    return {
+      online: structured[1].trim() || defaultOnline,
+      offline: structured[2].trim() || defaultOffline,
+    };
+  }
+
+  const isKnownOffline = OFFLINE_LOCATION_OPTIONS.some(
+    (o) => o.value !== "__custom__" && o.value.toLowerCase() === raw.toLowerCase(),
+  );
+  if (isKnownOffline) {
+    return { online: defaultOnline, offline: raw };
+  }
+
+  return { online: raw, offline: defaultOffline };
+}
+
 export function toMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
@@ -95,10 +130,22 @@ export function generateDefaultAvailabilitySlots(mentorId?: number, mentorName?:
 
   const templates = [
     { day: d1, start: "09:30", end: "11:00", metode: "Online" as const, lokasi: "Google Meet" },
-    { day: d1, start: "14:00", end: "15:30", metode: "Fleksibel" as const, lokasi: "Google Meet" },
+    {
+      day: d1,
+      start: "14:00",
+      end: "15:30",
+      metode: "Fleksibel" as const,
+      lokasi: formatFlexibleLocations("Google Meet", "Perpustakaan Kampus (Open Library)"),
+    },
     { day: d2, start: "10:00", end: "11:30", metode: "Online" as const, lokasi: "Zoom Meeting" },
     { day: d2, start: "16:00", end: "17:30", metode: "Offline" as const, lokasi: "Perpustakaan Kampus (Open Library)" },
-    { day: d3, start: "13:30", end: "15:00", metode: "Fleksibel" as const, lokasi: "Google Meet" },
+    {
+      day: d3,
+      start: "13:30",
+      end: "15:00",
+      metode: "Fleksibel" as const,
+      lokasi: formatFlexibleLocations("Google Meet", "Perpustakaan Kampus (Open Library)"),
+    },
     { day: d4, start: "19:00", end: "20:30", metode: "Online" as const, lokasi: "Google Meet" },
   ];
 

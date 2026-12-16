@@ -632,7 +632,7 @@ export default function DashboardPage() {
         role: authUser.role ?? profile.role ?? "Mentee",
         statusMentor: authUser.statusMentor ?? profile.statusMentor ?? "NONE",
         totalPoin: Number(authUser.totalPoin ?? profile.totalPoin ?? 0),
-        skills: skillsFromAPI.length > 0 ? skillsFromAPI : fallbackSkills,
+        skills: skillsRes.ok ? skillsFromAPI : fallbackSkills,
       };
 
       setUser(mergedUser);
@@ -696,6 +696,16 @@ export default function DashboardPage() {
 
   useEffect(() => {
     loadUserData();
+    const handleSync = () => {
+      void loadUserData();
+      setMentorListRetry((n) => n + 1);
+    };
+    window.addEventListener("profile-updated", handleSync);
+    window.addEventListener("focus", handleSync);
+    return () => {
+      window.removeEventListener("profile-updated", handleSync);
+      window.removeEventListener("focus", handleSync);
+    };
   }, []);
 
   useEffect(() => {

@@ -41,10 +41,11 @@ export default function MentorCard({
     .join(" · ");
 
   const rawSkills = mentor.skills ?? [];
-  const skills: string[] = rawSkills
+  const allSkills: string[] = rawSkills
     .map((item: any) => item?.skill?.namaSkill ?? item?.namaSkill)
-    .filter((s): s is string => Boolean(s))
-    .slice(0, 3);
+    .filter((s): s is string => Boolean(s));
+  const skills = allSkills.slice(0, 3);
+  const extraSkillCount = Math.max(0, allSkills.length - skills.length);
 
   const showPhoto =
     Boolean(mentor.fotoProfil) && failedPhoto !== mentor.fotoProfil;
@@ -177,6 +178,11 @@ export default function MentorCard({
                 <span>{s}</span>
               </span>
             ))}
+            {extraSkillCount > 0 && (
+              <span className="inline-flex items-center rounded-lg border border-line/70 bg-canvas px-2 py-1 text-[11px] font-semibold text-ink-muted">
+                +{extraSkillCount} lainnya
+              </span>
+            )}
           </div>
         ) : (
           <p className="mt-4 text-xs italic text-ink-muted">

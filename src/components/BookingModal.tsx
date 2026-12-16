@@ -12,6 +12,7 @@ import {
   hasTimeOverlap,
   isActiveBooking,
   loadStoredBookedSessions,
+  parseFlexibleLocations,
 } from "@/lib/mentor-schedules";
 import {
   AlertCircle,
@@ -227,10 +228,26 @@ export default function BookingModal({
       const nextMethod: "Online" | "Offline" =
         preferred.metode === "Offline" ? "Offline" : "Online";
       setMetode(nextMethod);
+      const targetLoc =
+        preferred.metode === "Fleksibel"
+          ? parseFlexibleLocations(preferred.lokasiDefault).online
+          : preferred.lokasiDefault;
       const options =
         nextMethod === "Online" ? ONLINE_PLATFORM_OPTIONS : OFFLINE_LOCATION_OPTIONS;
-      const matchOpt = options.find((o) => o.value === preferred.lokasiDefault);
-      setLokasiPreset(matchOpt ? matchOpt.value : options[0].value);
+      const matchOpt = options.find((o) => o.value !== "__custom__" && o.value === targetLoc);
+      if (matchOpt) {
+        setLokasiPreset(matchOpt.value);
+        setCustomLokasi("");
+      } else if (targetLoc && preferred.metode !== "Fleksibel") {
+        setLokasiPreset("__custom__");
+        setCustomLokasi(targetLoc);
+      } else if (targetLoc && targetLoc !== options[0].value) {
+        setLokasiPreset("__custom__");
+        setCustomLokasi(targetLoc);
+      } else {
+        setLokasiPreset(options[0].value);
+        setCustomLokasi("");
+      }
     }
   }, [annotatedSlots, isOpen, selectedSlotId, initialDate]);
 
@@ -254,15 +271,42 @@ export default function BookingModal({
   const locationOptions =
     metode === "Online" ? ONLINE_PLATFORM_OPTIONS : OFFLINE_LOCATION_OPTIONS;
 
+  const applyLocationForSlotMethod = (
+    targetMethod: "Online" | "Offline",
+    slot: AvailabilitySlot | null,
+  ) => {
+    const opts =
+      targetMethod === "Online" ? ONLINE_PLATFORM_OPTIONS : OFFLINE_LOCATION_OPTIONS;
+    if (!slot) {
+      setLokasiPreset(opts[0].value);
+      setCustomLokasi("");
+      return;
+    }
+    const rawTarget =
+      slot.metode === "Fleksibel"
+        ? targetMethod === "Online"
+          ? parseFlexibleLocations(slot.lokasiDefault).online
+          : parseFlexibleLocations(slot.lokasiDefault).offline
+        : slot.lokasiDefault;
+    const matchOpt = opts.find(
+      (o) => o.value !== "__custom__" && o.value.toLowerCase() === String(rawTarget || "").trim().toLowerCase(),
+    );
+    if (matchOpt) {
+      setLokasiPreset(matchOpt.value);
+      setCustomLokasi("");
+    } else if (rawTarget && rawTarget.trim()) {
+      setLokasiPreset("__custom__");
+      setCustomLokasi(rawTarget.trim());
+    } else {
+      setLokasiPreset(opts[0].value);
+      setCustomLokasi("");
+    }
+  };
+
   const handleMetodeChange = (newMetode: "Online" | "Offline") => {
     if (lockedMetode && newMetode !== lockedMetode) return;
     setMetode(newMetode);
-    setCustomLokasi("");
-    if (newMetode === "Online") {
-      setLokasiPreset(ONLINE_PLATFORM_OPTIONS[0].value);
-    } else {
-      setLokasiPreset(OFFLINE_LOCATION_OPTIONS[0].value);
-    }
+    applyLocationForSlotMethod(newMetode, selectedSlot);
   };
 
   const handlePickSlot = (slot: (typeof annotatedSlots)[number]) => {
@@ -273,11 +317,9 @@ export default function BookingModal({
     setJamSelesai(slot.jamSelesai);
     if (slot.metode === "Online" || slot.metode === "Offline") {
       setMetode(slot.metode);
-      setCustomLokasi("");
-      const opts =
-        slot.metode === "Online" ? ONLINE_PLATFORM_OPTIONS : OFFLINE_LOCATION_OPTIONS;
-      const matchOpt = opts.find((o) => o.value === slot.lokasiDefault);
-      setLokasiPreset(matchOpt ? matchOpt.value : opts[0].value);
+      applyLocationForSlotMethod(slot.metode, slot);
+    } else {
+      applyLocationForSlotMethod(metode, slot);
     }
     setErrorMsg("");
   };
@@ -659,6 +701,11 @@ export default function BookingModal({
                             <span className="text-ink-muted">·</span>
                             <span className="text-primary">{slot.metode}</span>
                           </div>
+                          {slot.lokasiDefault && (
+                            <p className="mt-1 w-full truncate text-[10px] text-ink-muted">
+                              {slot.lokasiDefault}
+                            </p>
+                          )}
                         </button>
                       );
                     })}

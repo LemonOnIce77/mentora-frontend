@@ -53,7 +53,7 @@ export default function MentorsListPage() {
   useEffect(() => {
     const verifyAuthAndFetchMentors = async () => {
       try {
-        const authRes = await fetch('/api/auth/me');
+        const authRes = await fetch('/api/auth/me', { cache: 'no-store' });
         if (!authRes.ok) {
           router.replace('/auth');
           return;
@@ -67,7 +67,7 @@ export default function MentorsListPage() {
           setCurrentUser(authData.user);
         }
 
-        const mentorRes = await fetch('/api/mentor/list');
+        const mentorRes = await fetch('/api/mentor/list', { cache: 'no-store' });
         if (mentorRes.ok) {
           const data = await mentorRes.json();
           const allMentors: MentorUser[] = data.mentors || [];
@@ -92,7 +92,7 @@ export default function MentorsListPage() {
     mentors.forEach((m) => {
       m.skills?.forEach((s) => skillSet.add(s.skill.namaSkill));
     });
-    return Array.from(skillSet).slice(0, 8);
+    return Array.from(skillSet).sort((a, b) => a.localeCompare(b, 'id'));
   }, [mentors]);
 
   const filteredMentors = useMemo(() => {
@@ -226,14 +226,21 @@ export default function MentorsListPage() {
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {mentor.skills?.length > 0 ? (
-                        mentor.skills.slice(0, 4).map((s) => (
-                          <span
-                            key={s.id}
-                            className="px-2.5 py-1 rounded-lg bg-canvas text-ink-secondary text-[11px] font-semibold border border-line"
-                          >
-                            {s.skill.namaSkill}
-                          </span>
-                        ))
+                        <>
+                          {mentor.skills.slice(0, 4).map((s) => (
+                            <span
+                              key={s.id}
+                              className="px-2.5 py-1 rounded-lg bg-canvas text-ink-secondary text-[11px] font-semibold border border-line"
+                            >
+                              {s.skill.namaSkill}
+                            </span>
+                          ))}
+                          {mentor.skills.length > 4 && (
+                            <span className="px-2 py-1 rounded-lg bg-canvas text-ink-muted text-[11px] font-semibold border border-line">
+                              +{mentor.skills.length - 4} lainnya
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <span className="text-xs text-ink-muted italic">Belum ada keahlian tercantum</span>
                       )}
